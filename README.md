@@ -4,6 +4,7 @@ A mock stock exchange written in K&R C.
 
     make        # build
     make run    # build and run tests/basic.txt, or add FILE=orders.txt
+                # and LOG=orders.log
     make test   # check the output for every file in tests/
     make random # write random commands to random.txt
     make clean  # remove build output
@@ -62,6 +63,32 @@ The price can be one that no order named.
 The highest-priced buyers and the lowest-priced sellers trade first, then the
 earliest orders. Unfilled shares carry over into open trading at their own
 limits. There is no closing auction.
+
+## Event log
+
+`stockExchange orders.txt orders.log` saves every command in `orders.log`, so
+that nothing is lost in a crash. Without a log, nothing is saved.
+
+Forcing data onto the disk is slow, so commands are saved in batches. A batch
+is written to the log, forced onto the disk once, run, and only then confirmed
+on the output. It holds whatever commands have already arrived, up to 100. A
+command on its own is saved at once: it never waits for others to join it. A
+number after the log's name changes the limit, and 1 saves every command
+separately: `stockExchange orders.txt orders.log 1`.
+
+To recover, run the same thing again. The exchange rebuilds the book by running
+the saved commands, then carries on from the next line of the input.
+
+- Results from before the crash are not printed again, except those of the last
+  batch. The crash may have come before they were sent, so they can appear
+  twice.
+- A batch cut short by the crash is dropped. None of it ran, so it is read from
+  the input again.
+- A log with any other damage, or one that does not match the start of the
+  input, is refused. Adding lines to the end of the input is fine.
+- Commands that were rejected are saved too. Blank lines and comments are not.
+- Changing the matching rules changes what an old log rebuilds, so finish with
+  a log before upgrading.
 
 ## Style
 

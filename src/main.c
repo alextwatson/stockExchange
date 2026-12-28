@@ -1,20 +1,37 @@
 /* stockExchange - a mock stock exchange, driven by a file of commands */
 
+#include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 #include "book.h"
+#include "line.h"
+#include "log.h"
 
 #define MAX_ARGS 5		/* one more than any command uses */
 #define MAX_NUM 1000000000L	/* largest quantity, id, or price in cents */
+#define MAX_BATCH 1000		/* most commands that can be saved at once */
+#define USUAL_BATCH 100		/* the limit unless another is given */
 
 static struct book book;
-static long line_no = 0;
+static long line_no = 0;	/* the line being run */
+static long read_no = 0;	/* the last line read, which may be ahead */
+
+static struct {
+	long line_no;
+	char *line;
+} batch[MAX_BATCH];		/* commands read but not yet run */
+static int batched = 0;
+
+static struct log saved;	/* saved.fp is null if there is no log */
+static FILE *out;		/* where results go */
 
 static void reject(why)
 char *why;
 {
-	printf("line %ld rejected: %s\n", line_no, why);
+	fprintf(out, "line %ld rejected: %s\n", line_no, why);
 }
 
 /* parse a whole number from 1 to MAX_NUM; returns 0 if s isn't one */
@@ -69,7 +86,7 @@ static void print_trade(buy, sell, qty, price)
 struct order *buy, *sell;
 long qty, price;
 {
-	printf("  trade: %ld at %ld.%02ld (buy order %ld, sell order %ld)\n",
+	fprintf(out, "  trade: %ld at %ld.%02ld (buy order %ld, sell order %ld)\n",
 	    qty, price / 100, price % 100, buy->id, sell->id);
 }
 
@@ -77,16 +94,16 @@ static void print_auction(qty, price)
 long qty, price;
 {
 	if (qty == 0)
-		printf("auction: nothing matched\n");
+		fprintf(out, "auction: nothing matched\n");
 	else
-		printf("auction: %ld shares at %ld.%02ld\n", qty,
+		fprintf(out, "auction: %ld shares at %ld.%02ld\n", qty,
 		    price / 100, price % 100);
 }
 
 static void print_cancel(id, qty)
 long id, qty;
 {
-	printf("cancelled order %ld: %ld shares\n", id, qty);
+	fprintf(out, "cancelled order %ld: %ld shares\n", id, qty);
 }
 
 /* returns 0 only if out of memory */
@@ -117,7 +134,7 @@ char *argv[];
 		reject("order type must be NORMAL or IMMEDIATE");
 		return 1;
 	}
-	printf("order %ld: %s %ld at %ld.%02ld%s\n", book.next_id,
+	fprintf(out, "order %ld: %s %ld at %ld.%02ld%s\n", book.next_id,
 	    side == BUY ? "buy" : "sell", qty, price / 100, price % 100,
 	    type == IMMEDIATE ? " immediate" : "");
 	id = book_submit(&book, side, type, qty, price, print_trade, &unfilled);
@@ -155,10 +172,10 @@ int argc, open;
 		    : "market is already closed");
 	else if (open) {
 		book_open(&book, print_auction, print_trade);
-		printf("market open\n");
+		fprintf(out, "market open\n");
 	} else {
 		book_close(&book);
-		printf("market closed\n");
+		fprintf(out, "market closed\n");
 	}
 }
 
@@ -202,77 +219,203 @@ int side;
 		    o->price / 100, o->price % 100);
 }
 
+/* is there anything on this line to run? */
+static int is_command(line)
+char *line;
+{
+	line += strspn(line, " \t\r\n");
+	return *line != '\0' && *line != '#';
+}
+
 /*
- * Read one line of any length into *line, which grows as needed, and drop its
- * newline. Returns 1 for a line, 0 at the end of the file, -1 if out of memory.
+ * Read past the input lines that led to the saved commands, checking that
+ * they are the same commands. Returns 0 on failure, after printing why.
  */
-static int read_line(fp, line, cap)
-FILE *fp;
-char **line;
-size_t *cap;
+static int skip_saved(in)
+struct reader *in;
+{
+	char *line;
+	unsigned long sum;
+	int got;
+
+	sum = 0;
+	while (read_no < saved.last_line
+	    && (got = read_line(in, 1, &line)) != LINE_END) {
+		if (got == LINE_FAILED) {
+			perror("input");
+			return 0;
+		}
+		read_no++;
+		if (is_command(line))
+			sum = log_sum(sum, read_no, line);
+	}
+	if (read_no != saved.last_line || sum != saved.sum) {
+		fprintf(stderr, "%s: does not match the start of the input\n",
+		    saved.name);
+		return 0;
+	}
+	return 1;
+}
+
+/* run a command, line line_no; returns 0 on failure, after printing why */
+static int run_command(line)
+char *line;
+{
+	if (run_line(line))
+		return 1;
+	fprintf(stderr, "line %ld: out of memory\n", line_no);
+	return 0;
+}
+
+/*
+ * Rebuild the book by running the saved commands again. Only the last batch
+ * can have crashed before its results were sent, so only its results are
+ * printed. Returns 0 on failure, after printing why.
+ */
+static int recover()
+{
+	FILE *null;
+	char *command;
+	long i;
+	int ok;
+
+	if (saved.count == 0)
+		return 1;
+	if ((null = fopen("/dev/null", "w")) == NULL) {
+		perror("/dev/null");
+		return 0;
+	}
+	fprintf(stderr, "%s: recovered %ld commands, repeating results of the "
+	    "last %ld\n", saved.name, saved.count, saved.last_batch);
+	ok = 1;
+	for (i = 0; ok && i < saved.count; i++) {
+		out = i < saved.count - saved.last_batch ? null : stdout;
+		ok = log_next(&saved, &line_no, &command)
+		    && run_command(command);
+	}
+	out = stdout;
+	fclose(null);
+	return ok;
+}
+
+/* send results on now; returns 0 on failure, after printing why */
+static int confirm()
+{
+	if (fflush(stdout) == EOF || ferror(stdout)) {
+		perror("output");
+		return 0;
+	}
+	return 1;
+}
+
+/* save, run and confirm the batch; returns 0 on failure, after printing why */
+static int run_batch()
+{
+	int i, ok;
+
+	ok = 1;
+	if (saved.fp != NULL)
+		for (i = 0; ok && i < batched; i++)
+			ok = log_append(&saved, batch[i].line_no,
+			    batch[i].line, i == batched - 1);
+	/* nothing may run until all of it is saved */
+	for (i = 0; ok && i < batched; i++) {
+		line_no = batch[i].line_no;
+		ok = run_command(batch[i].line);
+	}
+	for (i = 0; i < batched; i++)
+		free(batch[i].line);
+	batched = 0;
+	return ok && confirm();
+}
+
+/* add a command to the batch; returns 0 on failure, after printing why */
+static int add_command(line)
+char *line;
 {
 	char *p;
-	size_t len, n;
-	int c;
 
-	len = 0;
-	while ((c = getc(fp)) != EOF || len > 0) {
-		if (len == *cap) {
-			n = *cap ? *cap * 2 : 128;
-			if ((p = (char *)realloc(*line, n)) == NULL)
-				return -1;
-			*line = p;
-			*cap = n;
-		}
-		if (c == EOF || c == '\n') {
-			(*line)[len] = '\0';
-			return 1;
-		}
-		/* a zero byte would hide the rest; 1 is just as invalid */
-		(*line)[len++] = c == '\0' ? '\001' : c;
+	if ((p = (char *)malloc(strlen(line) + 1)) == NULL) {
+		fprintf(stderr, "line %ld: out of memory\n", read_no);
+		return 0;
 	}
-	return 0;
+	strcpy(p, line);
+	batch[batched].line_no = read_no;
+	batch[batched++].line = p;
+	return 1;
+}
+
+/*
+ * Run the rest of the input. Each batch is whatever has arrived, up to limit
+ * commands: a command never waits for others to join it. Returns 0 on
+ * failure, after printing why.
+ */
+static int run_input(in, limit)
+struct reader *in;
+int limit;
+{
+	char *line;
+	int got, why;
+
+	for (;;) {
+		got = read_line(in, batched == 0, &line);
+		why = errno;
+		if (got == LINE_READ) {
+			read_no++;
+			if (is_command(line) && !add_command(line))
+				return 0;
+			if (batched < limit)
+				continue;
+		}
+		if (batched > 0 && !run_batch())
+			return 0;
+		if (got == LINE_END)
+			return 1;
+		if (got == LINE_FAILED) {
+			fprintf(stderr, "input: %s\n", strerror(why));
+			return 0;
+		}
+	}
 }
 
 int main(argc, argv)
 int argc;
 char *argv[];
 {
-	FILE *fp;
-	char *line;
-	size_t cap;
-	int got, ok;
+	struct reader in;
+	long limit;
+	int fd, ok;
 
-	if (argc != 2) {
-		fprintf(stderr, "usage: %s file\n", argv[0]);
+	limit = argc == 4 ? parse_num(argv[3]) : USUAL_BATCH;
+	if (argc < 2 || argc > 4 || limit < 1 || limit > MAX_BATCH) {
+		fprintf(stderr, "usage: %s file [log [batch]]\n"
+		    "batch is the most commands to save at once, 1 to %d\n",
+		    argv[0], MAX_BATCH);
 		return 2;
 	}
-	if ((fp = fopen(argv[1], "r")) == NULL) {
+	if ((fd = open(argv[1], O_RDONLY)) < 0) {
 		perror(argv[1]);
 		return 1;
 	}
+	reader_init(&in, fd);
+	out = stdout;
 	book_init(&book);
-	line = NULL;
-	cap = 0;
 	ok = 1;
-	while (ok && (got = read_line(fp, &line, &cap)) != 0) {
-		line_no++;
-		ok = got > 0 && run_line(line);
-	}
-	free(line);
-	if (!ok)
-		fprintf(stderr, "line %ld: out of memory\n", line_no);
-	else if (ferror(fp)) {
-		perror(argv[1]);
-		ok = 0;
-	} else {
+	if (argc > 2)
+		ok = log_open(&saved, argv[2]) && skip_saved(&in)
+		    && recover() && confirm();
+	ok = ok && run_input(&in, (int)limit);
+	if (ok) {
 		printf("still waiting:\n");
 		if (book.head[BUY] == NULL && book.head[SELL] == NULL)
 			printf("  none\n");
 		print_waiting(SELL);
 		print_waiting(BUY);
+		ok = confirm();
 	}
-	fclose(fp);
+	reader_free(&in);
+	close(fd);
+	log_close(&saved);
 	book_free(&book);
 	return ok ? 0 : 1;
 }

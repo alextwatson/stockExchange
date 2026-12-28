@@ -16,10 +16,11 @@ build/%.o: src/%.c $(HDR) Makefile
 	@mkdir -p build
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-# usage: make run FILE=orders.txt
+# usage: make run FILE=orders.txt LOG=orders.log
 FILE = tests/basic.txt
+LOG =
 run: $(BIN)
-	./$(BIN) $(FILE)
+	./$(BIN) $(FILE) $(LOG)
 
 build/gen: tools/gen.c build/book.o src/book.h Makefile
 	$(CC) $(CFLAGS) -Isrc -o $@ tools/gen.c build/book.o
@@ -36,6 +37,10 @@ test: $(BIN)
 	@for t in tests/*.txt; do \
 		./$(BIN) $$t | diff $${t%.txt}.out - || exit 1; \
 		echo "ok $$t"; \
+	done
+	@sh tests/live.sh $(BIN)
+	@for n in 1 3 100; do \
+		sh tests/recover.sh $(BIN) $$n || exit 1; \
 	done
 
 clean:
