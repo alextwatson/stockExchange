@@ -1,0 +1,16 @@
+auction: nothing matched
+market open
+line 3 rejected: bad price
+order 1: sell 6 at 10.00
+line 5 rejected: unknown command
+order 2: sell 7 at 10.00
+line 7 rejected: bad price
+order 3: sell 9 at 10.00
+order 4: buy 30 at 10.00
+  trade: 6 at 10.00 (buy order 4, sell order 1)
+  trade: 7 at 10.00 (buy order 4, sell order 2)
+  trade: 9 at 10.00 (buy order 4, sell order 3)
+line 11 rejected: unknown command
+market closed
+still waiting:
+  order 4: buy 8 at 10.00

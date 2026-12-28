@@ -1,10 +1,10 @@
 /* stockExchange - a mock stock exchange, driven by a file of commands */
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "book.h"
 
-#define LINE_LEN 256
 #define MAX_ARGS 5		/* one more than any command uses */
 #define MAX_NUM 1000000000L	/* largest quantity, id, or price in cents */
 
@@ -202,13 +202,46 @@ int side;
 		    o->price / 100, o->price % 100);
 }
 
+/*
+ * Read one line of any length into *line, which grows as needed, and drop its
+ * newline. Returns 1 for a line, 0 at the end of the file, -1 if out of memory.
+ */
+static int read_line(fp, line, cap)
+FILE *fp;
+char **line;
+size_t *cap;
+{
+	char *p;
+	size_t len, n;
+	int c;
+
+	len = 0;
+	while ((c = getc(fp)) != EOF || len > 0) {
+		if (len == *cap) {
+			n = *cap ? *cap * 2 : 128;
+			if ((p = (char *)realloc(*line, n)) == NULL)
+				return -1;
+			*line = p;
+			*cap = n;
+		}
+		if (c == EOF || c == '\n') {
+			(*line)[len] = '\0';
+			return 1;
+		}
+		/* a zero byte would hide the rest; 1 is just as invalid */
+		(*line)[len++] = c == '\0' ? '\001' : c;
+	}
+	return 0;
+}
+
 int main(argc, argv)
 int argc;
 char *argv[];
 {
 	FILE *fp;
-	char line[LINE_LEN];
-	int c, ok;
+	char *line;
+	size_t cap;
+	int got, ok;
 
 	if (argc != 2) {
 		fprintf(stderr, "usage: %s file\n", argv[0]);
@@ -219,17 +252,14 @@ char *argv[];
 		return 1;
 	}
 	book_init(&book);
+	line = NULL;
+	cap = 0;
 	ok = 1;
-	while (ok && fgets(line, LINE_LEN, fp) != NULL) {
+	while (ok && (got = read_line(fp, &line, &cap)) != 0) {
 		line_no++;
-		if (strchr(line, '\n') == NULL && !feof(fp)) {
-			while ((c = getc(fp)) != EOF && c != '\n')
-				;
-			reject("line is too long");
-			continue;
-		}
-		ok = run_line(line);
+		ok = got > 0 && run_line(line);
 	}
+	free(line);
 	if (!ok)
 		fprintf(stderr, "line %ld: out of memory\n", line_no);
 	else if (ferror(fp)) {

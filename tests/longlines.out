@@ -1,0 +1,15 @@
+auction: nothing matched
+market open
+order 1: sell 5 at 10.00
+order 2: sell 5 at 10.00
+order 3: sell 5 at 10.00
+order 4: sell 5 at 10.00
+line 8 rejected: order type must be NORMAL or IMMEDIATE
+order 5: buy 25 at 10.00
+  trade: 5 at 10.00 (buy order 5, sell order 1)
+  trade: 5 at 10.00 (buy order 5, sell order 2)
+  trade: 5 at 10.00 (buy order 5, sell order 3)
+  trade: 5 at 10.00 (buy order 5, sell order 4)
+market closed
+still waiting:
+  order 5: buy 5 at 10.00
