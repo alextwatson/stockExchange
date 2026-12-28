@@ -1,26 +1,25 @@
-line 1 rejected: market is closed
-line 2 rejected: market is already closed
+line 1 rejected: market is already closed
+auction: nothing matched
 market open
-line 4 rejected: market is already open
+line 3 rejected: market is already open
+line 4 rejected: bad number of shares
 line 5 rejected: bad number of shares
-line 6 rejected: bad number of shares
+line 6 rejected: bad price
 line 7 rejected: bad price
 line 8 rejected: bad price
 line 9 rejected: bad price
-line 10 rejected: bad price
-line 11 rejected: expected BUY or SELL, then shares, price, type
-line 12 rejected: order type must be NORMAL or IMMEDIATE
-line 13 rejected: no such order is waiting
-line 14 rejected: expected CANCEL, then an order id
-line 15 rejected: unknown command
-line 16 rejected: bad number of shares
+line 10 rejected: expected BUY or SELL, then shares, price, type
+line 11 rejected: order type must be NORMAL or IMMEDIATE
+line 12 rejected: no such order is waiting
+line 13 rejected: expected CANCEL, then an order id
+line 14 rejected: unknown command
+line 15 rejected: bad number of shares
 order 1: buy 10 at 5.50
 order 2: sell 10 at 5.00
   trade: 10 at 5.50 (buy order 1, sell order 2)
-line 19 rejected: no such order is waiting
+line 18 rejected: no such order is waiting
 order 3: buy 10 at 5.00
 market closed
-line 22 rejected: market is closed
 cancelled order 3: 10 shares
 still waiting:
   none

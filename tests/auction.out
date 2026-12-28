@@ -1,0 +1,29 @@
+order 1: sell 100 at 9.90
+order 2: sell 100 at 10.00
+order 3: buy 150 at 10.10
+order 4: buy 50 at 9.95
+order 5: buy 30 at 10.20 immediate
+cancelled order 5: 30 shares
+auction: 150 shares at 10.00
+  trade: 100 at 10.00 (buy order 3, sell order 1)
+  trade: 50 at 10.00 (buy order 3, sell order 2)
+market open
+order 6: buy 20 at 10.00
+  trade: 20 at 10.00 (buy order 6, sell order 2)
+market closed
+cancelled order 2: 30 shares
+cancelled order 4: 50 shares
+order 7: sell 100 at 9.00
+order 8: buy 50 at 9.00
+order 9: sell 50 at 10.00
+order 10: buy 100 at 10.00
+auction: 100 shares at 9.99
+  trade: 100 at 9.99 (buy order 10, sell order 7)
+market open
+market closed
+auction: nothing matched
+market open
+market closed
+still waiting:
+  order 9: sell 50 at 10.00
+  order 8: buy 50 at 9.00

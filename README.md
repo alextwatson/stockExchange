@@ -32,8 +32,28 @@ Blank lines and lines starting with `#` are skipped.
 - The best price trades first. Orders at the same price trade in arrival order.
 - A trade happens at the price of the order that was already waiting.
 - Unfilled shares of a normal order keep waiting, in the same place in line.
-- New orders are rejected while the market is closed. Cancelling always works.
-- Waiting orders stay in the book when the market closes.
+- Cancelling works whether the market is open or closed.
+
+## Opening auction
+
+The market starts closed. While it is closed, normal orders are collected
+without trading, and immediate orders are cancelled. `OPEN` runs an auction on
+the collected orders, all at one price, and then opens the market. Orders left
+over from before the last `CLOSE` take part too.
+
+For each price p:
+
+- Demand D(p) is the shares wanted by buyers with a limit of p or higher.
+- Supply S(p) is the shares offered by sellers with a limit of p or lower.
+- The smaller of the two is how many shares can trade at p.
+
+The price that trades the most shares wins. Ties go to the smallest gap between
+D(p) and S(p), then the price closest to the last trade, then the lowest price.
+The price can be one that no order named.
+
+The highest-priced buyers and the lowest-priced sellers trade first, then the
+earliest orders. Unfilled shares carry over into open trading at their own
+limits. There is no closing auction.
 
 ## Style
 

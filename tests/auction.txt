@@ -1,0 +1,28 @@
+# Collected while closed. The immediate order is cancelled.
+SELL 100 9.90
+SELL 100 10.00
+BUY 150 10.10
+BUY 50 9.95
+BUY 30 10.20 IMMEDIATE
+
+# 150 trade at any price from 10.00 to 10.10, and the lowest wins
+OPEN
+
+# Order 2 has 50 left over, still at its own limit
+BUY 20 10.00
+CLOSE
+CANCEL 2
+CANCEL 4
+
+# 100 trade from 9.00 to 10.00, but supply equals demand only in between.
+# The last trade was at 10.00, so the closest such price is 9.99.
+SELL 100 9.00
+BUY 50 9.00
+SELL 50 10.00
+BUY 100 10.00
+OPEN
+CLOSE
+
+# Orders 8 and 9 are left, and do not overlap
+OPEN
+CLOSE

@@ -9,7 +9,6 @@
 #define MAX_NUM 1000000000L	/* largest quantity, id, or price in cents */
 
 static struct book book;
-static int is_open = 0;
 static long line_no = 0;
 
 static void reject(why)
@@ -74,6 +73,16 @@ long qty, price;
 	    qty, price / 100, price % 100, buy->id, sell->id);
 }
 
+static void print_auction(qty, price)
+long qty, price;
+{
+	if (qty == 0)
+		printf("auction: nothing matched\n");
+	else
+		printf("auction: %ld shares at %ld.%02ld\n", qty,
+		    price / 100, price % 100);
+}
+
 static void print_cancel(id, qty)
 long id, qty;
 {
@@ -90,10 +99,6 @@ char *argv[];
 
 	if (argc != 3 && argc != 4) {
 		reject("expected BUY or SELL, then shares, price, type");
-		return 1;
-	}
-	if (!is_open) {
-		reject("market is closed");
 		return 1;
 	}
 	if ((qty = parse_num(argv[1])) == 0) {
@@ -145,12 +150,15 @@ int argc, open;
 {
 	if (argc != 1)
 		reject("OPEN and CLOSE take nothing after them");
-	else if (is_open == open)
+	else if (book.is_open == open)
 		reject(open ? "market is already open"
 		    : "market is already closed");
-	else {
-		is_open = open;
-		printf("market %s\n", open ? "open" : "closed");
+	else if (open) {
+		book_open(&book, print_auction, print_trade);
+		printf("market open\n");
+	} else {
+		book_close(&book);
+		printf("market closed\n");
 	}
 }
 

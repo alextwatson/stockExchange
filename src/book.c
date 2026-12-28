@@ -11,6 +11,8 @@ struct book *b;
 	b->by_id = NULL;
 	b->cap = 0;
 	b->next_id = 1;
+	b->last_price = 0;
+	b->is_open = 0;
 }
 
 void book_free(b)
@@ -118,11 +120,12 @@ long *unfilled;
 	o->price = price;
 	o->prev = o->next = NULL;
 
-	while (o->qty > 0 && (w = b->head[!side]) != NULL
+	while (b->is_open && o->qty > 0 && (w = b->head[!side]) != NULL
 	    && !better(side, w->price, price)) {
 		n = o->qty < w->qty ? o->qty : w->qty;
 		o->qty -= n;
 		w->qty -= n;
+		b->last_price = w->price;
 		if (side == BUY)
 			(*on_trade)(o, w, n, w->price);
 		else
@@ -136,6 +139,127 @@ long *unfilled;
 	else
 		free(o);
 	return id;
+}
+
+/* the price from lo to hi closest to the last trade, or lo if none yet */
+static long nearest(b, lo, hi)
+struct book *b;
+long lo, hi;
+{
+	if (b->last_price <= lo)
+		return lo;
+	return b->last_price < hi ? b->last_price : hi;
+}
+
+static long distance(x, y)
+long x, y;
+{
+	return x > y ? x - y : y - x;
+}
+
+/*
+ * Find the auction price, and set *qty to the shares that trade there. Both
+ * are 0 if nothing matches.
+ *
+ * Demand at a price is the shares wanted by buyers with that limit or higher.
+ * Supply is the shares offered by sellers with that limit or lower. The
+ * smaller of the two is what can trade. The best price trades the most, then
+ * has the smallest gap between supply and demand, then is closest to the last
+ * trade, then is lowest.
+ *
+ * Supply and demand change only at the orders' limits, so it is enough to walk
+ * up through the limits, trying each one and one price from each space between.
+ */
+static long auction_price(b, qty)
+struct book *b;
+long *qty;
+{
+	struct order *bid, *ask, *o;
+	long supply, demand, price, next, try, n, gap;
+	long best, best_gap;
+	int between;
+
+	best = best_gap = *qty = 0;
+	supply = demand = 0;
+	bid = NULL;		/* the lowest bid not yet passed */
+	for (o = b->head[BUY]; o != NULL; o = o->next) {
+		demand += o->qty;
+		bid = o;
+	}
+	ask = b->head[SELL];	/* the lowest ask not yet reached */
+
+	/* above the highest bid there is no demand */
+	while (bid != NULL) {
+		price = bid->price;
+		if (ask != NULL && ask->price < price)
+			price = ask->price;
+		for (; ask != NULL && ask->price == price; ask = ask->next)
+			supply += ask->qty;
+
+		for (between = 0; between <= 1; between++) {
+			try = price;
+			if (between) {
+				for (; bid != NULL && bid->price == price;
+				    bid = bid->prev)
+					demand -= bid->qty;
+				if (bid == NULL)
+					break;
+				next = bid->price;
+				if (ask != NULL && ask->price < next)
+					next = ask->price;
+				if (next == price + 1)
+					break;
+				try = nearest(b, price + 1, next - 1);
+			}
+			n = supply < demand ? supply : demand;
+			gap = distance(supply, demand);
+			if (n > *qty || (n > 0 && n == *qty
+			    && (gap < best_gap || (gap == best_gap
+			    && b->last_price != 0
+			    && distance(try, b->last_price)
+			    < distance(best, b->last_price))))) {
+				*qty = n;
+				best = try;
+				best_gap = gap;
+			}
+		}
+	}
+	return best;
+}
+
+void book_open(b, on_auction, on_trade)
+struct book *b;
+void (*on_auction)(), (*on_trade)();
+{
+	struct order *buy, *sell;
+	long price, left, n;
+
+	price = auction_price(b, &left);
+	(*on_auction)(left, price);
+	if (left > 0)
+		b->last_price = price;
+	while (left > 0) {
+		buy = b->head[BUY];
+		sell = b->head[SELL];
+		n = buy->qty < sell->qty ? buy->qty : sell->qty;
+		if (n > left)
+			n = left;
+		left -= n;
+		buy->qty -= n;
+		sell->qty -= n;
+		(*on_trade)(buy, sell, n, price);
+		if (buy->qty == 0)
+			discard(b, buy);
+		if (sell->qty == 0)
+			discard(b, sell);
+	}
+	b->is_open = 1;
+}
+
+void book_close(b)
+struct book *b;
+{
+	b->is_open = 0;
 }
 
 long book_cancel(b, id)
