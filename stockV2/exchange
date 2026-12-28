@@ -1,0 +1,3 @@
+#!/bin/sh
+# usage: exchange [file]    (reads standard input if there is no file)
+exec kotlinr -classpath "$(dirname "$0")/build/exchange.jar" MainKt "$@"
