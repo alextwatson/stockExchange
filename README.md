@@ -5,6 +5,7 @@ A mock stock exchange written in K&R C.
     make        # build
     make run    # build and run tests/basic.txt, or add FILE=orders.txt
     make test   # check the output for every file in tests/
+    make random # write random commands to random.txt
     make clean  # remove build output
 
 ## Input
@@ -26,6 +27,13 @@ whatever matches right away. Then a normal order's unfilled shares wait, and an
 immediate order's are cancelled.
 
 Blank lines and lines starting with `#` are skipped.
+
+### Random input
+
+`make random COUNT=50000 SEED=7 OUT=big.txt` writes a file of random orders,
+cancels, sessions and deliberate mistakes. The settings default to 10000 lines,
+seed 1 and `random.txt`, and an existing file is overwritten. The same count and
+seed always give the same commands. The generator is `tools/gen.c`.
 
 ## Matching
 
