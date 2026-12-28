@@ -1,6 +1,6 @@
 CC = cc
 # K&R function definitions are intentional, so silence only that warning.
-CFLAGS = -std=c89 -g -Wall -Wno-deprecated-non-prototype
+CFLAGS = -std=c89 -g -O2 -Wall -Wno-deprecated-non-prototype
 
 BIN = build/stockExchange
 SRC = $(wildcard src/*.c)

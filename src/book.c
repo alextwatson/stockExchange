@@ -8,6 +8,10 @@ struct book *b;
 {
 	b->head[BUY] = NULL;
 	b->head[SELL] = NULL;
+	b->root[BUY] = NULL;
+	b->root[SELL] = NULL;
+	b->spare = NULL;
+	b->seed = 1;
 	b->by_id = NULL;
 	b->cap = 0;
 	b->next_id = 1;
@@ -24,9 +28,12 @@ struct book *b;
 	for (side = BUY; side <= SELL; side++) {
 		for (o = b->head[side]; o != NULL; o = next) {
 			next = o->next;
+			if (o == o->level->last)
+				free(o->level);
 			free(o);
 		}
 	}
+	free(b->spare);
 	free(b->by_id);
 	book_init(b);
 }
@@ -58,19 +65,123 @@ struct book *b;
 	return 1;
 }
 
-/* add to the waiting list, behind every order at the same or a better price */
+/* make sure there is a spare level; returns 0 if out of memory */
+static int reserve_level(b)
+struct book *b;
+{
+	if (b->spare == NULL)
+		b->spare = (struct level *)malloc(sizeof *b->spare);
+	return b->spare != NULL;
+}
+
+/*
+ * The tree is a treap: ordered by price from left to right, and by rank from
+ * top to bottom. Random ranks keep it shallow whatever order prices come in.
+ */
+
+/* use the spare to add a level for a price that has none */
+static struct level *add_level(b, side, price)
+struct book *b;
+int side;
+long price;
+{
+	struct level *v, *t, **p, **left, **right;
+
+	v = b->spare;
+	b->spare = NULL;
+	b->seed = (b->seed * 1103515245UL + 12345) & 0xffffffffUL;
+	v->rank = b->seed;
+	v->price = price;
+
+	p = &b->root[side];
+	while (*p != NULL && (*p)->rank >= v->rank)
+		p = better(side, price, (*p)->price)
+		    ? &(*p)->left : &(*p)->right;
+
+	/* v goes here, and what was here is split around its price */
+	t = *p;
+	*p = v;
+	left = &v->left;
+	right = &v->right;
+	while (t != NULL) {
+		if (better(side, price, t->price)) {
+			*right = t;
+			right = &t->left;
+			t = t->left;
+		} else {
+			*left = t;
+			left = &t->right;
+			t = t->right;
+		}
+	}
+	*left = *right = NULL;
+	return v;
+}
+
+/* take a level that has no orders left out of the tree */
+static void remove_level(b, side, v)
+struct book *b;
+int side;
+struct level *v;
+{
+	struct level *left, *right, **p;
+
+	p = &b->root[side];
+	while (*p != v)
+		p = better(side, v->price, (*p)->price)
+		    ? &(*p)->left : &(*p)->right;
+
+	/* merge the two trees below v into its place */
+	left = v->left;
+	right = v->right;
+	while (left != NULL && right != NULL) {
+		if (left->rank >= right->rank) {
+			*p = left;
+			p = &left->right;
+			left = left->right;
+		} else {
+			*p = right;
+			p = &right->left;
+			right = right->left;
+		}
+	}
+	*p = left != NULL ? left : right;
+
+	if (b->spare == NULL)
+		b->spare = v;
+	else
+		free(v);
+}
+
+/*
+ * Add to the waiting list, behind every order at the same or a better price.
+ * There must be a spare level.
+ */
 static void insert(b, o)
 struct book *b;
 struct order *o;
 {
 	struct order *prev, *next;
+	struct level *v;
 
+	/* prev ends as the last order at the closest price that isn't worse */
 	prev = NULL;
-	next = b->head[o->side];
-	while (next != NULL && !better(o->side, o->price, next->price)) {
-		prev = next;
-		next = next->next;
+	v = b->root[o->side];
+	while (v != NULL && v->price != o->price) {
+		if (better(o->side, o->price, v->price))
+			v = v->left;
+		else {
+			prev = v->last;
+			v = v->right;
+		}
 	}
+	if (v != NULL)
+		prev = v->last;
+	else
+		v = add_level(b, o->side, o->price);
+	v->last = o;
+	o->level = v;
+	next = prev != NULL ? prev->next : b->head[o->side];
 	o->prev = prev;
 	o->next = next;
 	if (prev != NULL)
@@ -87,6 +198,12 @@ static void discard(b, o)
 struct book *b;
 struct order *o;
 {
+	if (o == o->level->last) {
+		if (o->prev != NULL && o->prev->level == o->level)
+			o->level->last = o->prev;
+		else
+			remove_level(b, o->side, o->level);
+	}
 	if (o->prev != NULL)
 		o->prev->next = o->next;
 	else
@@ -107,7 +224,8 @@ long *unfilled;
 	struct order *o, *w;	/* the new order, and the waiting one */
 	long id, n;
 
-	if (!reserve_id(b))
+	/* get all the memory now, as it is too late once trading starts */
+	if (!reserve_id(b) || !reserve_level(b))
 		return 0;
 	o = (struct order *)malloc(sizeof *o);
 	if (o == NULL)
@@ -118,6 +236,7 @@ long *unfilled;
 	o->type = type;
 	o->qty = qty;
 	o->price = price;
+	o->level = NULL;
 	o->prev = o->next = NULL;
 
 	while (b->is_open && o->qty > 0 && (w = b->head[!side]) != NULL

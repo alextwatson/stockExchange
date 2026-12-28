@@ -9,18 +9,36 @@
 #define NORMAL 0		/* unfilled shares wait */
 #define IMMEDIATE 1		/* unfilled shares are cancelled */
 
+/*
+ * The waiting orders on each side are one list, first to trade first. So that
+ * a new order can find its place without walking the list, each price that
+ * has orders waiting is also a level in a tree.
+ */
+
+struct level {
+	long price;
+	struct order *last;	/* the last order in line at this price */
+	unsigned long rank;	/* random; no level is below a lower rank */
+	struct level *left;	/* better prices */
+	struct level *right;	/* worse prices */
+};
+
 struct order {
 	long id;
 	int side;		/* BUY or SELL */
 	int type;		/* NORMAL or IMMEDIATE */
 	long qty;		/* shares still unfilled */
 	long price;		/* limit, in cents */
+	struct level *level;	/* the level for price, once waiting */
 	struct order *prev;
 	struct order *next;
 };
 
 struct book {
 	struct order *head[2];	/* waiting orders by side, first to trade first */
+	struct level *root[2];	/* tree of levels by side */
+	struct level *spare;	/* for the next new price, or null */
+	unsigned long seed;	/* for picking ranks */
 	struct order **by_id;	/* by_id[n] is order n, or null if not waiting */
 	long cap;		/* slots in by_id */
 	long next_id;		/* id the next order will get */
