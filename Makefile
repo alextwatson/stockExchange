@@ -16,10 +16,19 @@ build/%.o: src/%.c $(HDR) Makefile
 	@mkdir -p build
 	$(CC) $(CFLAGS) -c -o $@ $<
 
+# usage: make run FILE=orders.txt
+FILE = tests/basic.txt
 run: $(BIN)
-	./$(BIN)
+	./$(BIN) $(FILE)
+
+# each tests/x.txt must produce exactly tests/x.out
+test: $(BIN)
+	@for t in tests/*.txt; do \
+		./$(BIN) $$t | diff $${t%.txt}.out - || exit 1; \
+		echo "ok $$t"; \
+	done
 
 clean:
 	rm -rf build
 
-.PHONY: all run clean
+.PHONY: all run test clean

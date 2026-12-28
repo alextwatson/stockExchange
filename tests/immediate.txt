@@ -1,0 +1,22 @@
+OPEN
+SELL 100 9.90
+SELL 100 10.00
+SELL 100 10.10
+
+# Takes everything up to 10.00, then cancels the last 50
+BUY 250 10.00 IMMEDIATE
+CANCEL 4
+
+# Fills completely, so nothing is cancelled
+BUY 40 10.10 IMMEDIATE
+
+# Nothing matches, so all of it is cancelled
+BUY 10 10.00 IMMEDIATE
+
+# An immediate sell against a waiting normal buy
+BUY 30 9.00 NORMAL
+SELL 50 9.00 IMMEDIATE
+
+BUY 10 9.00 SOON
+BUY 10 9.00 NORMAL extra
+CLOSE

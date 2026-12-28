@@ -1,0 +1,21 @@
+# Same price: first come, first served
+OPEN
+SELL 150 10.00
+SELL 150 10.00
+BUY 200 10.00
+CANCEL 2
+
+# A better price goes first, and the waiting order sets the price
+SELL 100 10.00
+SELL 100 9.90
+BUY 150 10.00
+CANCEL 4
+
+# The same when the buyers were waiting
+BUY 100 9.50
+BUY 100 9.75
+SELL 150 9.00
+
+# No overlap, so no trade
+SELL 50 9.51
+CLOSE

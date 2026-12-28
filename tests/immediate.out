@@ -1,0 +1,22 @@
+market open
+order 1: sell 100 at 9.90
+order 2: sell 100 at 10.00
+order 3: sell 100 at 10.10
+order 4: buy 250 at 10.00 immediate
+  trade: 100 at 9.90 (buy order 4, sell order 1)
+  trade: 100 at 10.00 (buy order 4, sell order 2)
+cancelled order 4: 50 shares
+line 8 rejected: no such order is waiting
+order 5: buy 40 at 10.10 immediate
+  trade: 40 at 10.10 (buy order 5, sell order 3)
+order 6: buy 10 at 10.00 immediate
+cancelled order 6: 10 shares
+order 7: buy 30 at 9.00
+order 8: sell 50 at 9.00 immediate
+  trade: 30 at 9.00 (buy order 7, sell order 8)
+cancelled order 8: 20 shares
+line 20 rejected: order type must be NORMAL or IMMEDIATE
+line 21 rejected: expected BUY or SELL, then shares, price, type
+market closed
+still waiting:
+  order 3: sell 60 at 10.10
