@@ -32,6 +32,21 @@ OUT = random.txt
 random: build/gen
 	./build/gen $(COUNT) $(SEED) > $(OUT)
 
+build/load: tools/load.c Makefile
+	@mkdir -p build
+	$(CC) $(CFLAGS) -o $@ tools/load.c
+
+# usage: make load RATE=100000 COUNT=1000000 SEED=1 BATCH=1000
+# sends random commands live, RATE a second, without a log and then with one
+RATE = 100000
+BATCH = 1000
+load: COUNT = 1000000
+load: $(BIN) build/gen build/load
+	./build/gen $(COUNT) $(SEED) > build/load.txt
+	@rm -f build/load.log
+	./build/load $(BIN) build/load.txt $(RATE)
+	./build/load $(BIN) build/load.txt $(RATE) build/load.log $(BATCH)
+
 # each tests/x.txt must produce exactly tests/x.out
 test: $(BIN)
 	@for t in tests/*.txt; do \
@@ -46,4 +61,4 @@ test: $(BIN)
 clean:
 	rm -rf build
 
-.PHONY: all run random test clean
+.PHONY: all run random load test clean

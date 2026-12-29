@@ -13,7 +13,6 @@
 #define MAX_ARGS 5		/* one more than any command uses */
 #define MAX_NUM 1000000000L	/* largest quantity, id, or price in cents */
 #define MAX_BATCH 1000		/* most commands that can be saved at once */
-#define USUAL_BATCH 100		/* the limit unless another is given */
 
 static struct book book;
 static long line_no = 0;	/* the line being run */
@@ -399,7 +398,7 @@ char *argv[];
 	long limit;
 	int fd, ok;
 
-	limit = argc == 4 ? parse_num(argv[3]) : USUAL_BATCH;
+	limit = argc == 4 ? parse_num(argv[3]) : MAX_BATCH;
 	if (argc < 2 || argc > 4 || limit < 1 || limit > MAX_BATCH) {
 		fprintf(stderr, "usage: %s file [log [batch]]\n"
 		    "batch is the most commands to save at once, 1 to %d\n",
