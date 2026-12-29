@@ -27,11 +27,23 @@ static int batched = 0;
 
 static struct log saved;	/* saved.fp is null if there is no log */
 static FILE *out;		/* where results go */
+static long results = 0;	/* lines of results so far */
+
+/*
+ * Number a new line of results, and return the file to print the rest of it
+ * to. Recovery gives the same results the same numbers, so a receiver can
+ * skip any it has already seen.
+ */
+static FILE *result()
+{
+	fprintf(out, "#%ld ", ++results);
+	return out;
+}
 
 static void reject(why)
 char *why;
 {
-	fprintf(out, "line %ld rejected: %s\n", line_no, why);
+	fprintf(result(), "line %ld rejected: %s\n", line_no, why);
 }
 
 /* parse a whole number from 1 to MAX_NUM; returns 0 if s isn't one */
@@ -86,24 +98,25 @@ static void print_trade(buy, sell, qty, price)
 struct order *buy, *sell;
 long qty, price;
 {
-	fprintf(out, "  trade: %ld at %ld.%02ld (buy order %ld, sell order %ld)\n",
-	    qty, price / 100, price % 100, buy->id, sell->id);
+	fprintf(result(), "  trade: %ld at %ld.%02ld "
+	    "(buy order %ld, sell order %ld)\n", qty,
+	    price / 100, price % 100, buy->id, sell->id);
 }
 
 static void print_auction(qty, price)
 long qty, price;
 {
 	if (qty == 0)
-		fprintf(out, "auction: nothing matched\n");
+		fprintf(result(), "auction: nothing matched\n");
 	else
-		fprintf(out, "auction: %ld shares at %ld.%02ld\n", qty,
+		fprintf(result(), "auction: %ld shares at %ld.%02ld\n", qty,
 		    price / 100, price % 100);
 }
 
 static void print_cancel(id, qty)
 long id, qty;
 {
-	fprintf(out, "cancelled order %ld: %ld shares\n", id, qty);
+	fprintf(result(), "cancelled order %ld: %ld shares\n", id, qty);
 }
 
 /* returns 0 only if out of memory */
@@ -134,7 +147,7 @@ char *argv[];
 		reject("order type must be NORMAL or IMMEDIATE");
 		return 1;
 	}
-	fprintf(out, "order %ld: %s %ld at %ld.%02ld%s\n", book.next_id,
+	fprintf(result(), "order %ld: %s %ld at %ld.%02ld%s\n", book.next_id,
 	    side == BUY ? "buy" : "sell", qty, price / 100, price % 100,
 	    type == IMMEDIATE ? " immediate" : "");
 	id = book_submit(&book, side, type, qty, price, print_trade, &unfilled);
@@ -172,10 +185,10 @@ int argc, open;
 		    : "market is already closed");
 	else if (open) {
 		book_open(&book, print_auction, print_trade);
-		fprintf(out, "market open\n");
+		fprintf(result(), "market open\n");
 	} else {
 		book_close(&book);
-		fprintf(out, "market closed\n");
+		fprintf(result(), "market closed\n");
 	}
 }
 

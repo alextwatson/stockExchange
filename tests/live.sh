@@ -19,10 +19,10 @@ ask() {
 	read -r reply <&4
 	[ "$reply" = "$2" ] || { echo "FAILED $1: got '$reply'"; bad=1; }
 }
-ask "SELL 5 10.00" "order 1: sell 5 at 10.00"
-ask "CANCEL 1" "cancelled order 1: 5 shares"
+ask "SELL 5 10.00" "#1 order 1: sell 5 at 10.00"
+ask "CANCEL 1" "#2 cancelled order 1: 5 shares"
 printf 'BUY 7 ' >&3	# half a command must not run, or hold up others
-ask "9.00" "order 2: buy 7 at 9.00"
+ask "9.00" "#3 order 2: buy 7 at 9.00"
 exec 3>&-
 cat <&4 > /dev/null
 kill $timer 2> /dev/null

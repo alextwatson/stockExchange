@@ -36,6 +36,23 @@ cancels, sessions and deliberate mistakes. The settings default to 10000 lines,
 seed 1 and `random.txt`, and an existing file is overwritten. The same count and
 seed always give the same commands. The generator is `tools/gen.c`.
 
+## Output
+
+Each line of results starts with its number, counting up from 1:
+
+    #1 auction: nothing matched
+    #2 market open
+    #3 order 1: sell 150 at 10.00
+    #4 order 2: buy 200 at 10.00
+    #5   trade: 150 at 10.00 (buy order 2, sell order 1)
+
+Recovering from a crash can repeat results (see Event log), always with the
+same numbers. So a receiver should remember the last number it saw, skip any
+that are not higher, and ignore a line that was cut off.
+
+At the end of the input comes a list of the orders still waiting. It is not
+numbered, as it is a report and not the result of a command.
+
 ## Matching
 
 - The best price trades first. Orders at the same price trade in arrival order.
@@ -81,7 +98,7 @@ the saved commands, then carries on from the next line of the input.
 
 - Results from before the crash are not printed again, except those of the last
   batch. The crash may have come before they were sent, so they can appear
-  twice.
+  twice, with the same numbers.
 - A batch cut short by the crash is dropped. None of it ran, so it is read from
   the input again.
 - A log with any other damage, or one that does not match the start of the

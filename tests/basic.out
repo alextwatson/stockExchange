@@ -1,24 +1,24 @@
-auction: nothing matched
-market open
-order 1: sell 150 at 10.00
-order 2: sell 150 at 10.00
-order 3: buy 200 at 10.00
-  trade: 150 at 10.00 (buy order 3, sell order 1)
-  trade: 50 at 10.00 (buy order 3, sell order 2)
-cancelled order 2: 100 shares
-order 4: sell 100 at 10.00
-order 5: sell 100 at 9.90
-order 6: buy 150 at 10.00
-  trade: 100 at 9.90 (buy order 6, sell order 5)
-  trade: 50 at 10.00 (buy order 6, sell order 4)
-cancelled order 4: 50 shares
-order 7: buy 100 at 9.50
-order 8: buy 100 at 9.75
-order 9: sell 150 at 9.00
-  trade: 100 at 9.75 (buy order 8, sell order 9)
-  trade: 50 at 9.50 (buy order 7, sell order 9)
-order 10: sell 50 at 9.51
-market closed
+#1 auction: nothing matched
+#2 market open
+#3 order 1: sell 150 at 10.00
+#4 order 2: sell 150 at 10.00
+#5 order 3: buy 200 at 10.00
+#6   trade: 150 at 10.00 (buy order 3, sell order 1)
+#7   trade: 50 at 10.00 (buy order 3, sell order 2)
+#8 cancelled order 2: 100 shares
+#9 order 4: sell 100 at 10.00
+#10 order 5: sell 100 at 9.90
+#11 order 6: buy 150 at 10.00
+#12   trade: 100 at 9.90 (buy order 6, sell order 5)
+#13   trade: 50 at 10.00 (buy order 6, sell order 4)
+#14 cancelled order 4: 50 shares
+#15 order 7: buy 100 at 9.50
+#16 order 8: buy 100 at 9.75
+#17 order 9: sell 150 at 9.00
+#18   trade: 100 at 9.75 (buy order 8, sell order 9)
+#19   trade: 50 at 9.50 (buy order 7, sell order 9)
+#20 order 10: sell 50 at 9.51
+#21 market closed
 still waiting:
   order 10: sell 50 at 9.51
   order 7: buy 50 at 9.50

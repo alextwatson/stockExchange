@@ -25,14 +25,18 @@ crash_test() {
 	n=1		# lines of the log that survive, header included
 	total=$(wc -l < "$dir/full")
 	while [ "$n" -le "$total" ]; do
-		# what was surely confirmed: all before the last whole batch
-		first=$(head -n "$n" "$dir/full" | awk '
-			NR == 1 { new = 1; first = 1; next }
+		# Input lines from first to last led to the last whole batch.
+		# Results from before first were surely confirmed, and any up
+		# to last may have been.
+		set -- $(head -n "$n" "$dir/full" | awk '
+			NR == 1 { new = 1; first = 1; last = 0; next }
 			new { start = $1; new = 0 }
-			$3 == "." { first = start; new = 1 }
-			END { print first }')
-		sed "$first,\$d" "$t" > "$dir/in"
+			$3 == "." { first = start; last = $1; new = 1 }
+			END { print first, last }')
+		sed "$1,\$d" "$t" > "$dir/in"
 		"$bin" "$dir/in" | sed '/^still waiting:$/,$d' > "$dir/before"
+		sed "$(($2 + 1)),\$d" "$t" > "$dir/in"
+		"$bin" "$dir/in" | sed '/^still waiting:$/,$d' > "$dir/most"
 
 		for torn in no yes; do
 			head -n "$n" "$dir/full" > "$dir/log"
@@ -46,6 +50,13 @@ crash_test() {
 			cmp "$dir/full" "$dir/log" ||
 			    fail "$t: log after log line $n"
 		done
+
+		# a receiver that skips numbers it has seen gets no repeats
+		cat "$dir/most" "$dir/after" | awk '
+			/^#/ { if (substr($1, 2) + 0 <= seen) next
+				seen = substr($1, 2) + 0 }
+			{ print }' | diff "$want" - ||
+		    fail "$t: repeated results after log line $n"
 		n=$((n + 1))
 	done
 }
