@@ -9,18 +9,25 @@
 #define NORMAL 0		/* unfilled shares wait */
 #define IMMEDIATE 1		/* unfilled shares are cancelled */
 
+/* prices are from 0 to this, in cents */
+#define MAX_PRICE 0x3fffffffL
+
 /*
  * The waiting orders on each side are one list, first to trade first. So that
- * a new order can find its place without walking the list, each price that
- * has orders waiting is also a level in a tree.
+ * a new order can find its place without walking the list, a tree leads to the
+ * last order in line at each price. It has the same few steps from top to
+ * bottom however many prices there are: each node picks its branch with the
+ * next 5 bits of the price, and one at the bottom has 32 prices in a row.
  */
 
-struct level {
-	long price;
-	struct order *last;	/* the last order in line at this price */
-	unsigned long rank;	/* random; no level is below a lower rank */
-	struct level *left;	/* better prices */
-	struct level *right;	/* worse prices */
+#define BRANCHES 32
+
+struct node {
+	unsigned int used;	/* bit n is set if branch n is there */
+	union {
+		struct node *node;
+		struct order *last;	/* in a node at the bottom */
+	} branch[BRANCHES];
 };
 
 struct order {
@@ -29,18 +36,23 @@ struct order {
 	int type;		/* NORMAL or IMMEDIATE */
 	long qty;		/* shares still unfilled */
 	long price;		/* limit, in cents */
-	struct level *level;	/* the level for price, once waiting */
+	struct node *leaf;	/* the bottom node for price, once waiting */
 	struct order *prev;
 	struct order *next;
 };
 
 struct book {
 	struct order *head[2];	/* waiting orders by side, first to trade first */
-	struct level *root[2];	/* tree of levels by side */
-	struct level *spare;	/* for the next new price, or null */
-	unsigned long seed;	/* for picking ranks */
+	struct node *root[2];	/* tree of prices by side, or null */
+	struct node *near[2];	/* the leaf used last, or null */
+	long near_key[2];	/* and which prices it is for */
 	struct order **by_id;	/* by_id[n] is order n, or null if not waiting */
 	long cap;		/* slots in by_id */
+	struct order *unused;	/* orders to use again, linked by next */
+	struct order_block *orders;	/* all the memory that orders are in */
+	struct node *spare;	/* nodes to use again, linked by branch[0] */
+	int spares;		/* how many */
+	struct node_block *nodes;	/* all the memory that nodes are in */
 	long next_id;		/* id the next order will get */
 	long last_price;	/* price of the latest trade, 0 if none yet */
 	int is_open;		/* do new orders match right away? */

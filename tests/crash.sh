@@ -2,6 +2,7 @@
 # Kill the exchange with kill -9 at random moments, recover each time, and
 # check that a receiver ends up with the results of a run with no crashes. Also
 # check after each kill that no result was sent before its command was saved.
+# When a run finishes before its kill, start over, until there were enough kills.
 # usage: tests/crash.sh path/to/stockExchange path/to/gen lines seed kills
 
 bin=$1
@@ -45,42 +46,52 @@ check_saved() {
 	    fail "#$sent was sent, but the log only covers $have results"
 }
 
+# check a whole run: repeats must match the first time, and no number may be
+# missing
+check_results() {
+	awk '
+		NR == FNR { if (/^#/) want[$1] = $0; next }
+		/^#/ {
+			n = substr($1, 2) + 0
+			if ($0 != want[$1]) { print "wrong: " $0; exit 1 }
+			if (n > seen + 1) { print "missing: #" seen + 1; exit 1 }
+			if (n <= seen) next
+			seen = n
+		}
+		{ print }' "$dir/want" "$dir/received" > "$dir/got" ||
+	    { tail -n 1 "$dir/got"; fail "results after $kills kills"; }
+	cmp "$dir/want" "$dir/got" || fail "results after $kills kills"
+	repeats=$((repeats + $(wc -l < "$dir/received") - $(wc -l < "$dir/want")))
+	finished=$((finished + 1))
+}
+
+# more runs than kills, as some finish first
 awk -v kills="$5" -v seed="$4" 'BEGIN {
 	srand(seed)
-	split("1 10 100 1000", batch, " ")
-	for (i = 0; i < kills; i++)
-		printf "%d %.3f\n", batch[int(rand() * 4) + 1],
+	n = split("1 10 100 1000 10000 50000", batch, " ")
+	for (i = 0; i < kills * 5; i++)
+		printf "%d %.3f\n", batch[int(rand() * n) + 1],
 		    0.005 + rand() * 0.06
 }' > "$dir/plan"
 
 kills=0
-status=137
-while [ $status -eq 137 ] && read -r batch delay; do
+repeats=0
+finished=0
+status=0
+while [ $kills -lt "$5" ] && read -r batch delay; do
+	[ $status -eq 137 ] || rm -f "$dir/log" "$dir/received"
 	run "$batch" "$delay"
 	case $status in
 	137) kills=$((kills + 1)); check_saved ;;
-	0) ;;			# it finished before the kill
+	0) check_results ;;	# it finished before the kill
 	*) tail -n 1 "$dir/err"; fail "recovery after $kills kills" ;;
 	esac
 done < "$dir/plan"
-[ $kills -gt 0 ] || fail "it was never killed; use more lines"
+[ $kills -ge "$5" ] || fail "only $kills of $5 kills came in time; use more lines"
 if [ $status -eq 137 ]; then
 	run 1000
 	[ $status -eq 0 ] || { tail -n 1 "$dir/err"; fail "last recovery"; }
+	check_results
 fi
-
-# repeats must match the first time, and no number may be missing
-awk '
-	NR == FNR { if (/^#/) want[$1] = $0; next }
-	/^#/ {
-		n = substr($1, 2) + 0
-		if ($0 != want[$1]) { print "wrong: " $0; exit 1 }
-		if (n > seen + 1) { print "missing: #" seen + 1; exit 1 }
-		if (n <= seen) next
-		seen = n
-	}
-	{ print }' "$dir/want" "$dir/received" > "$dir/got" ||
-    { tail -n 1 "$dir/got"; fail "results after $kills kills"; }
-cmp "$dir/want" "$dir/got" || fail "results after $kills kills"
 echo "ok $kills kills, $(grep -c dropped "$dir/err") during a save," \
-    "$(($(wc -l < "$dir/received") - $(wc -l < "$dir/want"))) repeats skipped"
+    "$finished runs to the end, $repeats repeats skipped"

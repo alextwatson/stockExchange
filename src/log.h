@@ -3,7 +3,7 @@
 #ifndef LOG_H
 #define LOG_H
 
-#include <stdio.h>
+#include <stddef.h>
 #include "line.h"
 
 /*
@@ -18,8 +18,12 @@
  */
 
 struct log {
-	FILE *fp;		/* for writing */
-	struct reader in;	/* for reading the same file */
+	int is_open;
+	struct reader in;	/* for reading; in.fd is also for writing */
+	char *buf;		/* the records of the current batch */
+	size_t len;		/* bytes in buf */
+	size_t cap;		/* size of buf */
+	long size;		/* bytes in the file, all of them whole batches */
 	char *name;
 	long count;		/* commands saved */
 	long last_batch;	/* how many of them are in the last batch */
@@ -64,7 +68,7 @@ int log_append();
  */
 unsigned long log_sum();
 
-/* void log_close(struct log *l) */
+/* void log_close(struct log *l), which is harmless if l never opened */
 void log_close();
 
 #endif

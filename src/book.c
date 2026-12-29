@@ -3,17 +3,44 @@
 #include <stdlib.h>
 #include "book.h"
 
+/*
+ * Orders and nodes come from blocks that are kept until the book is freed, and
+ * are used again. Asking malloc for each one is slower, and scatters them.
+ */
+#define BLOCK_ORDERS 1024
+#define BLOCK_NODES 64
+
+struct order_block {
+	struct order_block *next;
+	struct order orders[BLOCK_ORDERS];
+};
+
+struct node_block {
+	struct node_block *next;
+	struct node nodes[BLOCK_NODES];
+};
+
+#define BITS 5			/* of the price, for each step in the tree */
+#define STEPS 6			/* enough for MAX_PRICE */
+
 void book_init(b)
 struct book *b;
 {
-	b->head[BUY] = NULL;
-	b->head[SELL] = NULL;
-	b->root[BUY] = NULL;
-	b->root[SELL] = NULL;
-	b->spare = NULL;
-	b->seed = 1;
+	int side;
+
+	for (side = BUY; side <= SELL; side++) {
+		b->head[side] = NULL;
+		b->root[side] = NULL;
+		b->near[side] = NULL;
+		b->near_key[side] = 0;
+	}
 	b->by_id = NULL;
 	b->cap = 0;
+	b->unused = NULL;
+	b->orders = NULL;
+	b->spare = NULL;
+	b->spares = 0;
+	b->nodes = NULL;
 	b->next_id = 1;
 	b->last_price = 0;
 	b->is_open = 0;
@@ -22,18 +49,17 @@ struct book *b;
 void book_free(b)
 struct book *b;
 {
-	struct order *o, *next;
-	int side;
+	struct order_block *o;
+	struct node_block *n;
 
-	for (side = BUY; side <= SELL; side++) {
-		for (o = b->head[side]; o != NULL; o = next) {
-			next = o->next;
-			if (o == o->level->last)
-				free(o->level);
-			free(o);
-		}
+	while ((o = b->orders) != NULL) {
+		b->orders = o->next;
+		free(o);
 	}
-	free(b->spare);
+	while ((n = b->nodes) != NULL) {
+		b->nodes = n->next;
+		free(n);
+	}
 	free(b->by_id);
 	book_init(b);
 }
@@ -65,122 +91,197 @@ struct book *b;
 	return 1;
 }
 
-/* make sure there is a spare level; returns 0 if out of memory */
-static int reserve_level(b)
+/* make sure there is an unused order; returns 0 if out of memory */
+static int reserve_order(b)
 struct book *b;
 {
-	if (b->spare == NULL)
-		b->spare = (struct level *)malloc(sizeof *b->spare);
-	return b->spare != NULL;
+	struct order_block *k;
+	int i;
+
+	if (b->unused != NULL)
+		return 1;
+	if ((k = (struct order_block *)malloc(sizeof *k)) == NULL)
+		return 0;
+	k->next = b->orders;
+	b->orders = k;
+	for (i = BLOCK_ORDERS - 1; i >= 0; i--) {
+		k->orders[i].next = b->unused;
+		b->unused = &k->orders[i];
+	}
+	return 1;
 }
+
+/* keep a node to use again */
+static void put_spare(b, n)
+struct book *b;
+struct node *n;
+{
+	n->used = 0;
+	n->branch[0].node = b->spare;
+	b->spare = n;
+	b->spares++;
+}
+
+static struct node *take_spare(b)
+struct book *b;
+{
+	struct node *n;
+
+	n = b->spare;
+	b->spare = n->branch[0].node;
+	b->spares--;
+	return n;
+}
+
+/* make sure there are nodes for a new price; returns 0 if out of memory */
+static int reserve_nodes(b)
+struct book *b;
+{
+	struct node_block *k;
+	int i;
+
+	if (b->spares >= STEPS)
+		return 1;
+	if ((k = (struct node_block *)malloc(sizeof *k)) == NULL)
+		return 0;
+	k->next = b->nodes;
+	b->nodes = k;
+	for (i = BLOCK_NODES - 1; i >= 0; i--)
+		put_spare(b, &k->nodes[i]);
+	return 1;
+}
+
+/* the highest bit set in n, which is not 0 */
+static int top_bit(n)
+unsigned int n;
+{
+#ifdef __GNUC__
+	return 31 - __builtin_clz(n);
+#else
+	int bit;
+
+	for (bit = 0; n >>= 1; bit++)
+		;
+	return bit;
+#endif
+}
+
+/* where a price is in its tree: better prices have lower keys */
+#define KEY(side, price) ((side) == BUY ? MAX_PRICE - (price) : (price))
+
+/* the branch that key takes, this many steps above the bottom */
+#define BRANCH(key, up) ((int)((key) >> (up) * BITS) & (BRANCHES - 1))
 
 /*
- * The tree is a treap: ordered by price from left to right, and by rank from
- * top to bottom. Random ranks keep it shallow whatever order prices come in.
+ * Find or add the leaf for key. If it has no orders at key yet, set *prev to
+ * the last order at the closest better price, or null if there is none.
+ * There must be enough spare nodes.
  */
-
-/* use the spare to add a level for a price that has none */
-static struct level *add_level(b, side, price)
+static struct node *find_leaf(b, side, key, prev)
 struct book *b;
 int side;
-long price;
+long key;
+struct order **prev;
 {
-	struct level *v, *t, **p, **left, **right;
+	struct node *n, *turn, **p;
+	unsigned int lower;
+	int up, bit, turn_up;
 
-	v = b->spare;
-	b->spare = NULL;
-	b->seed = (b->seed * 1103515245UL + 12345) & 0xffffffffUL;
-	v->rank = b->seed;
-	v->price = price;
-
-	p = &b->root[side];
-	while (*p != NULL && (*p)->rank >= v->rank)
-		p = better(side, price, (*p)->price)
-		    ? &(*p)->left : &(*p)->right;
-
-	/* v goes here, and what was here is split around its price */
-	t = *p;
-	*p = v;
-	left = &v->left;
-	right = &v->right;
-	while (t != NULL) {
-		if (better(side, price, t->price)) {
-			*right = t;
-			right = &t->left;
-			t = t->left;
-		} else {
-			*left = t;
-			left = &t->right;
-			t = t->right;
+	*prev = NULL;
+	bit = BRANCH(key, 0);
+	n = b->near[side];
+	if (n != NULL && b->near_key[side] == key >> BITS) {
+		if (n->used >> bit & 1)
+			return n;
+		/* a better price in the same leaf is the closest there is */
+		if ((lower = n->used & ((1U << bit) - 1)) != 0) {
+			*prev = n->branch[top_bit(lower)].last;
+			return n;
 		}
 	}
-	*left = *right = NULL;
-	return v;
+
+	turn = NULL;		/* the lowest node with a better branch */
+	turn_up = 0;
+	p = &b->root[side];
+	for (up = STEPS - 1; ; up--) {
+		if ((n = *p) == NULL)
+			n = *p = take_spare(b);
+		bit = BRANCH(key, up);
+		if ((n->used & ((1U << bit) - 1)) != 0) {
+			turn = n;
+			turn_up = up;
+		}
+		if (up == 0)
+			break;
+		if (!(n->used >> bit & 1)) {
+			n->used |= 1U << bit;
+			n->branch[bit].node = NULL;
+		}
+		p = &n->branch[bit].node;
+	}
+	b->near[side] = n;
+	b->near_key[side] = key >> BITS;
+
+	if (!(n->used >> bit & 1) && turn != NULL) {
+		/* turn off to the closest better branch, then keep worst */
+		lower = turn->used & ((1U << BRANCH(key, turn_up)) - 1);
+		for (; turn_up > 0; turn_up--) {
+			turn = turn->branch[top_bit(lower)].node;
+			lower = turn->used;
+		}
+		*prev = turn->branch[top_bit(lower)].last;
+	}
+	return n;
 }
 
-/* take a level that has no orders left out of the tree */
-static void remove_level(b, side, v)
+/* take a leaf that has no orders left out of the tree */
+static void remove_leaf(b, side, key)
 struct book *b;
 int side;
-struct level *v;
+long key;
 {
-	struct level *left, *right, **p;
+	struct node *path[STEPS], *n;
+	int up;
 
-	p = &b->root[side];
-	while (*p != v)
-		p = better(side, v->price, (*p)->price)
-		    ? &(*p)->left : &(*p)->right;
-
-	/* merge the two trees below v into its place */
-	left = v->left;
-	right = v->right;
-	while (left != NULL && right != NULL) {
-		if (left->rank >= right->rank) {
-			*p = left;
-			p = &left->right;
-			left = left->right;
-		} else {
-			*p = right;
-			p = &right->left;
-			right = right->left;
-		}
+	n = b->root[side];
+	for (up = STEPS - 1; up > 0; up--) {
+		path[up] = n;
+		n = n->branch[BRANCH(key, up)].node;
 	}
-	*p = left != NULL ? left : right;
-
-	if (b->spare == NULL)
-		b->spare = v;
-	else
-		free(v);
+	if (b->near[side] == n)
+		b->near[side] = NULL;
+	put_spare(b, n);
+	for (up = 1; up < STEPS; up++) {
+		n = path[up];
+		n->used &= ~(1U << BRANCH(key, up));
+		if (n->used != 0)
+			return;
+		put_spare(b, n);
+	}
+	b->root[side] = NULL;
 }
 
 /*
  * Add to the waiting list, behind every order at the same or a better price.
- * There must be a spare level.
+ * There must be enough spare nodes.
  */
 static void insert(b, o)
 struct book *b;
 struct order *o;
 {
 	struct order *prev, *next;
-	struct level *v;
+	struct node *n;
+	long key;
+	int bit;
 
-	/* prev ends as the last order at the closest price that isn't worse */
-	prev = NULL;
-	v = b->root[o->side];
-	while (v != NULL && v->price != o->price) {
-		if (better(o->side, o->price, v->price))
-			v = v->left;
-		else {
-			prev = v->last;
-			v = v->right;
-		}
-	}
-	if (v != NULL)
-		prev = v->last;
-	else
-		v = add_level(b, o->side, o->price);
-	v->last = o;
-	o->level = v;
+	key = KEY(o->side, o->price);
+	bit = BRANCH(key, 0);
+	n = find_leaf(b, o->side, key, &prev);
+	if (n->used >> bit & 1)
+		prev = n->branch[bit].last;
+	n->used |= 1U << bit;
+	n->branch[bit].last = o;
+	o->leaf = n;
 	next = prev != NULL ? prev->next : b->head[o->side];
 	o->prev = prev;
 	o->next = next;
@@ -193,16 +294,26 @@ struct order *o;
 	b->by_id[o->id] = o;
 }
 
-/* take off the waiting list and free */
+/* take off the waiting list, for a later order to use again */
 static void discard(b, o)
 struct book *b;
 struct order *o;
 {
-	if (o == o->level->last) {
-		if (o->prev != NULL && o->prev->level == o->level)
-			o->level->last = o->prev;
-		else
-			remove_level(b, o->side, o->level);
+	struct node *n;
+	long key;
+	int bit;
+
+	key = KEY(o->side, o->price);
+	bit = BRANCH(key, 0);
+	n = o->leaf;
+	if (n->branch[bit].last == o) {
+		if (o->prev != NULL && o->prev->price == o->price)
+			n->branch[bit].last = o->prev;
+		else {
+			n->used &= ~(1U << bit);
+			if (n->used == 0)
+				remove_leaf(b, o->side, key);
+		}
 	}
 	if (o->prev != NULL)
 		o->prev->next = o->next;
@@ -211,7 +322,8 @@ struct order *o;
 	if (o->next != NULL)
 		o->next->prev = o->prev;
 	b->by_id[o->id] = NULL;
-	free(o);
+	o->next = b->unused;
+	b->unused = o;
 }
 
 long book_submit(b, side, type, qty, price, on_trade, unfilled)
@@ -221,43 +333,42 @@ long qty, price;
 void (*on_trade)();
 long *unfilled;
 {
-	struct order *o, *w;	/* the new order, and the waiting one */
-	long id, n;
+	struct order new, *o;	/* the new order, and its place if it waits */
+	struct order *w;	/* the waiting order it trades with */
+	long n;
 
 	/* get all the memory now, as it is too late once trading starts */
-	if (!reserve_id(b) || !reserve_level(b))
+	if (!reserve_id(b) || !reserve_nodes(b) || !reserve_order(b))
 		return 0;
-	o = (struct order *)malloc(sizeof *o);
-	if (o == NULL)
-		return 0;
-	id = b->next_id++;
-	o->id = id;
-	o->side = side;
-	o->type = type;
-	o->qty = qty;
-	o->price = price;
-	o->level = NULL;
-	o->prev = o->next = NULL;
+	new.id = b->next_id++;
+	new.side = side;
+	new.type = type;
+	new.qty = qty;
+	new.price = price;
+	new.leaf = NULL;
+	new.prev = new.next = NULL;
 
-	while (b->is_open && o->qty > 0 && (w = b->head[!side]) != NULL
+	while (b->is_open && new.qty > 0 && (w = b->head[!side]) != NULL
 	    && !better(side, w->price, price)) {
-		n = o->qty < w->qty ? o->qty : w->qty;
-		o->qty -= n;
+		n = new.qty < w->qty ? new.qty : w->qty;
+		new.qty -= n;
 		w->qty -= n;
 		b->last_price = w->price;
 		if (side == BUY)
-			(*on_trade)(o, w, n, w->price);
+			(*on_trade)(&new, w, n, w->price);
 		else
-			(*on_trade)(w, o, n, w->price);
+			(*on_trade)(w, &new, n, w->price);
 		if (w->qty == 0)
 			discard(b, w);
 	}
-	*unfilled = o->qty;
-	if (o->qty > 0 && type == NORMAL)
+	*unfilled = new.qty;
+	if (new.qty > 0 && type == NORMAL) {
+		o = b->unused;
+		b->unused = o->next;
+		*o = new;
 		insert(b, o);
-	else
-		free(o);
-	return id;
+	}
+	return new.id;
 }
 
 /* the price from lo to hi closest to the last trade, or lo if none yet */

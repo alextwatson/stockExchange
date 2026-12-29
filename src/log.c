@@ -12,6 +12,7 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
+#include "fmt.h"
 #include "line.h"
 #include "log.h"
 
@@ -61,20 +62,53 @@ char *name;
 	return ok;
 }
 
-/* CRC-32 of s, continuing from sum */
-static unsigned long crc(sum, s)
+/*
+ * CRC-32 takes eight bytes at a time. crc_table[k][c] is what byte c adds when
+ * k more bytes follow it in the same eight.
+ */
+static unsigned int crc_table[8][256];
+
+static void crc_init()
+{
+	unsigned int c;
+	int i, k;
+
+	for (i = 0; i < 256; i++) {
+		c = (unsigned int)i;
+		for (k = 0; k < 8; k++)
+			c = c & 1 ? c >> 1 ^ 0xedb88320U : c >> 1;
+		crc_table[0][i] = c;
+	}
+	for (k = 1; k < 8; k++)
+		for (i = 0; i < 256; i++) {
+			c = crc_table[k - 1][i];
+			crc_table[k][i] = c >> 8 ^ crc_table[0][c & 0xff];
+		}
+}
+
+/* CRC-32 of the n bytes at s, continuing from sum */
+static unsigned long crc(sum, s, n)
 unsigned long sum;
 char *s;
+size_t n;
 {
-	int i;
+	unsigned char *p;
+	unsigned int c;
 
-	sum ^= 0xffffffffUL;
-	for (; *s != '\0'; s++) {
-		sum ^= (unsigned char)*s;
-		for (i = 0; i < 8; i++)
-			sum = sum & 1 ? sum >> 1 ^ 0xedb88320UL : sum >> 1;
-	}
-	return sum ^ 0xffffffffUL;
+	if (crc_table[0][1] == 0)
+		crc_init();
+	p = (unsigned char *)s;
+	c = (unsigned int)sum ^ 0xffffffffU;
+	for (; n >= 8; n -= 8, p += 8)
+		c = crc_table[7][(c ^ p[0]) & 0xff]
+		    ^ crc_table[6][(c >> 8 ^ p[1]) & 0xff]
+		    ^ crc_table[5][(c >> 16 ^ p[2]) & 0xff]
+		    ^ crc_table[4][(c >> 24 ^ p[3]) & 0xff]
+		    ^ crc_table[3][p[4]] ^ crc_table[2][p[5]]
+		    ^ crc_table[1][p[6]] ^ crc_table[0][p[7]];
+	for (; n > 0; n--)
+		c = c >> 8 ^ crc_table[0][(c ^ *p++) & 0xff];
+	return c ^ 0xffffffffU;
 }
 
 unsigned long log_sum(sum, line_no, command)
@@ -82,10 +116,11 @@ unsigned long sum;
 long line_no;
 char *command;
 {
-	char num[32];
+	char num[FMT_MAX + 1], *p;
 
-	sprintf(num, "%ld ", line_no);
-	return crc(crc(sum, num), command);
+	p = fmt_num(num, line_no);
+	*p++ = ' ';
+	return crc(crc(sum, num, (size_t)(p - num)), command, strlen(command));
 }
 
 /* the checksum in a record: it covers the mark, but not earlier marks */
@@ -93,7 +128,7 @@ static unsigned long record_sum(sum, last)
 unsigned long sum;
 int last;
 {
-	return crc(sum, last ? "." : "+");
+	return crc(sum, last ? "." : "+", (size_t)1);
 }
 
 /* split a record into its parts; returns 0 if it isn't one */
@@ -127,10 +162,36 @@ static int cut(l, size)
 struct log *l;
 long size;
 {
-	if (ftruncate(fileno(l->fp), (off_t)size) != 0
-	    || !force(fileno(l->fp)))
+	if (ftruncate(l->in.fd, (off_t)size) != 0 || !force(l->in.fd))
 		return fail(l, strerror(errno));
+	l->size = size;
 	return 1;
+}
+
+/*
+ * Write n bytes at the end of the log and force them onto the disk. Reading
+ * may have moved the file's position. Returns 0 on failure.
+ */
+static int append(l, s, n)
+struct log *l;
+char *s;
+size_t n;
+{
+	ssize_t done;
+
+	if (lseek(l->in.fd, (off_t)l->size, SEEK_SET) < 0)
+		return 0;
+	while (n > 0) {
+		done = write(l->in.fd, s, n);
+		if (done < 0 && errno == EINTR)
+			continue;
+		if (done <= 0)
+			return 0;
+		s += done;
+		n -= done;
+		l->size += (long)done;
+	}
+	return force(l->in.fd);
 }
 
 /* write the header of a new log */
@@ -139,8 +200,7 @@ struct log *l;
 {
 	if (!cut(l, 0L))
 		return 0;
-	if (fseek(l->fp, 0L, SEEK_SET) != 0 || fputs(HEADER, l->fp) == EOF
-	    || fflush(l->fp) == EOF || !force(fileno(l->fp)) || !force_dir(l->name))
+	if (!append(l, HEADER, sizeof HEADER - 1) || !force_dir(l->name))
 		return fail(l, strerror(errno));
 	return 1;
 }
@@ -212,6 +272,7 @@ long size;
 		    l->name);
 		return cut(l, good);
 	}
+	l->size = size;
 	return 1;
 }
 
@@ -225,7 +286,10 @@ char *name;
 	ssize_t n;
 	int fd, ok;
 
-	l->fp = NULL;
+	l->is_open = 0;
+	l->buf = NULL;
+	l->len = l->cap = 0;
+	l->size = 0;
 	l->name = name;
 	l->count = 0;
 	l->last_batch = 0;
@@ -234,10 +298,7 @@ char *name;
 	if ((fd = open(name, O_RDWR | O_CREAT, 0666)) < 0)
 		return fail(l, strerror(errno));
 	reader_init(&l->in, fd);
-	if ((l->fp = fdopen(fd, "r+")) == NULL) {
-		close(fd);
-		return fail(l, strerror(errno));
-	}
+	l->is_open = 1;
 
 	/* two exchanges writing one log would ruin it */
 	memset(&lock, 0, sizeof lock);
@@ -290,13 +351,46 @@ long line_no;
 char *command;
 int last;
 {
-	l->sum = log_sum(l->sum, line_no, command);
-	/* reading moved the file's position */
-	if (fseek(l->fp, 0L, SEEK_END) != 0
-	    || fprintf(l->fp, "%ld %08lx %c %s\n", line_no,
-	    record_sum(l->sum, last), last ? '.' : '+', command) < 0
-	    || (last && (fflush(l->fp) == EOF || !force(fileno(l->fp)))))
-		return fail(l, strerror(errno));
+	static char hex[] = "0123456789abcdef";
+	unsigned long sum;
+	size_t n, need, cap;
+	char *p;
+	int i;
+
+	/* a record is a number, a checksum, a mark, three spaces and a newline */
+	n = strlen(command);
+	need = l->len + FMT_MAX + 8 + 1 + 3 + 1 + n;
+	if (need > l->cap) {
+		for (cap = l->cap ? l->cap : 65536; cap < need; cap *= 2)
+			;
+		if ((p = (char *)realloc(l->buf, cap)) == NULL)
+			return fail(l, strerror(errno));
+		l->buf = p;
+		l->cap = cap;
+	}
+
+	/* the checksum starts with the number and a space, as in the record */
+	p = fmt_num(l->buf + l->len, line_no);
+	*p++ = ' ';
+	sum = crc(l->sum, l->buf + l->len, (size_t)(p - l->buf) - l->len);
+	l->sum = crc(sum, command, n);
+	sum = record_sum(l->sum, last);
+	for (i = 28; i >= 0; i -= 4)
+		*p++ = hex[sum >> i & 0xf];
+	*p++ = ' ';
+	*p++ = last ? '.' : '+';
+	*p++ = ' ';
+	memcpy(p, command, n);
+	p += n;
+	*p++ = '\n';
+	l->len = (size_t)(p - l->buf);
+
+	if (last) {
+		n = l->len;
+		l->len = 0;
+		if (!append(l, l->buf, n))
+			return fail(l, strerror(errno));
+	}
 	l->count++;
 	l->last_line = line_no;
 	return 1;
@@ -305,9 +399,11 @@ int last;
 void log_close(l)
 struct log *l;
 {
-	if (l->fp == NULL)
+	if (!l->is_open)
 		return;
 	reader_free(&l->in);
-	fclose(l->fp);
-	l->fp = NULL;
+	close(l->in.fd);
+	free(l->buf);
+	l->buf = NULL;
+	l->is_open = 0;
 }

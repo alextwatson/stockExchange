@@ -107,10 +107,10 @@ that nothing is lost in a crash. Without a log, nothing is saved.
 
 Forcing data onto the disk is slow, so commands are saved in batches. A batch
 is written to the log, forced onto the disk once, run, and only then confirmed
-on the output. It holds whatever commands have already arrived, up to 1000. A
-command on its own is saved at once: it never waits for others to join it. A
-number after the log's name changes the limit, and 1 saves every command
-separately: `stockExchange orders.txt orders.log 1`.
+on the output. It holds whatever commands have already arrived, up to 50000 of
+them or about 1 MB. A command on its own is saved at once: it never waits for
+others to join it. A number after the log's name changes the limit of 50000, and
+1 saves every command separately: `stockExchange orders.txt orders.log 1`.
 
 To recover, run the same thing again. The exchange rebuilds the book by running
 the saved commands, then carries on from the next line of the input.
@@ -128,25 +128,44 @@ the saved commands, then carries on from the next line of the input.
 
 ## Performance
 
-Measured on an Apple M4 with 16 GB of memory. The exchange uses one thread. The
-commands are random ones from `tools/gen.c`: mostly orders, about 10% cancels
-and 1% mistakes. All of them came through a file or a pipe, not a network.
+The exchange uses one thread. The commands are random ones from `tools/gen.c`:
+mostly orders, about 10% cancels and 1% mistakes. All of them came through a
+file or a pipe, not a network.
 
-| Reading commands from a file              | Result                 |
-|-------------------------------------------|------------------------|
-| No log, 5 million commands                | 2.2 million commands/s |
-| With a log, 1 million commands            | 143,000 commands/s     |
-| Recovering 1 million commands from a log  | 0.85 s                 |
+These compare it with the version before results were written by hand, the log
+was saved in one write a batch, and the tree of prices was replaced. Both ran
+on the same Linux virtual machine, a 2.6 GHz Xeon with two cores. Its disk is
+faster than most, so each wait for it was made 6 ms longer, much like a Mac's.
 
-The 5 million commands made 3.2 million trades and left 163,000 orders waiting.
-With a log, forcing data onto the disk is what limits the speed.
+| Reading commands from a file              | Before     | After     | Speedup |
+|-------------------------------------------|------------|-----------|---------|
+| No log, 5 million commands                | 1.4 M/s    | 5.5 M/s   | 3.8x    |
+| No log, 1 million orders at any price     | 0.4 M/s    | 1.5 M/s   | 3.6x    |
+| No log, 1 million, half of them cancels   | 1.9 M/s    | 6.9 M/s   | 3.6x    |
+| With a log, 1 million commands            | 0.10 M/s   | 2.4 M/s   | 23x     |
+| Recovering 1 million commands from a log  | 1.7 s      | 0.4 s     | 4x      |
+
+M/s is millions of commands a second. Results and logs are the same as before,
+byte for byte. What made the difference:
+
+- Results are written into one buffer by hand. `printf` took most of the time.
+- A batch is one write to the log, not one for each command, and can hold
+  50000 commands, not 1000. So each wait for the disk covers more of them.
+- The log's checksum takes 8 bytes at a time, not one bit.
+- The tree that leads to a price has the same 6 steps however many prices there
+  are, and remembers where it was last. Orders come from blocks of memory that
+  are used again, without a `malloc` for each.
+
+The new tree uses more memory when orders are scattered over prices that are far
+apart: up to about 500 bytes for each such price.
 
 ### Grouping orders by price
 
 At first, a new order that had to wait found its place by walking past every
 order at the same or a better price. The longer the list, the slower that got.
 Now a tree of the waiting prices leads straight to the right place. These are
-the times just before and just after that one change, without a log:
+the times just before and just after that one change, without a log, on an Apple
+M4 with an earlier version:
 
 | Commands                               | Before  | After   | Speedup |
 |----------------------------------------|---------|---------|---------|
@@ -165,20 +184,22 @@ list. The results are the same either way.
 `make load` sends commands live at a steady rate and times each reply. The time
 runs from when a command was due to be sent, so if the exchange falls behind,
 the wait counts. These are the times within which 50%, 99% and 99.9% of the
-replies came:
+replies came, on the Linux machine above:
 
-| Commands/s          | 50%    | 99%      | 99.9%    |
-|---------------------|--------|----------|----------|
-| 1,000,000, no log   | 8 us   | 35 us    | 2 ms     |
-| 1,000, with a log   | 5.9 ms | 8 ms     | 10 ms    |
-| 100,000, with a log | 7.5 ms | 12-17 ms | 19-34 ms |
+| Commands/s          | Before: 50% | 99%     | After: 50% | 99%    | 99.9%  |
+|---------------------|-------------|---------|------------|--------|--------|
+| 1,000,000, no log   | 4.8 ms      | 27 ms   | 21 us      | 4.8 ms | 6.7 ms |
+| 3,000,000, no log   | falls behind|         | 2.5 ms     | 7.8 ms | 8.3 ms |
+| 100,000, with a log | 15 ms       | 58 ms   | 10 ms      | 14 ms  | 16 ms  |
+| 400,000, with a log | falls behind|         | 12 ms      | 16 ms  | 18 ms  |
+| 800,000, with a log | falls behind|         | 15 ms      | 26 ms  | 27 ms  |
 
-At 200,000 commands/s with a log, the exchange can't keep up, and replies fall
-further and further behind.
+With a log, what a pipe can hold while the exchange waits for the disk is what
+limits the speed.
 
 Change the load with `make load RATE=50000 COUNT=500000 SEED=2 BATCH=100`.
-BATCH is the most commands saved at once. A low limit costs speed: at 100, the
-exchange already struggles with 20,000 commands/s.
+BATCH is the most commands saved at once. A low limit costs speed: at 100, no
+more than about 16,000 commands/s fit through a disk that takes 6 ms.
 
 ## Style
 

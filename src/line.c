@@ -10,6 +10,8 @@
 #include <unistd.h>
 #include "line.h"
 
+#define FIRST_CAP 262144	/* a large buffer means fewer reads */
+
 void reader_init(r, fd)
 struct reader *r;
 int fd;
@@ -58,7 +60,7 @@ struct reader *r;
 		r->start = 0;
 	}
 	if (r->end + 1 >= r->cap) {
-		cap = r->cap ? r->cap * 2 : 8192;
+		cap = r->cap ? r->cap * 2 : FIRST_CAP;
 		if ((p = (char *)realloc(r->buf, cap)) == NULL)
 			return 0;
 		r->buf = p;
@@ -80,13 +82,21 @@ struct reader *r;
 int wait;
 char **line;
 {
+	char *from, *to, *p;
+
 	for (;;) {
-		for (; r->seen < r->end; r->seen++) {
-			if (r->buf[r->seen] == '\n')
-				break;
+		if (r->seen < r->end) {
+			from = r->buf + r->seen;
+			to = (char *)memchr(from, '\n', r->end - r->seen);
+			if (to == NULL)
+				to = r->buf + r->end;
 			/* a zero byte would hide the rest; 1 is as invalid */
-			if (r->buf[r->seen] == '\0')
-				r->buf[r->seen] = '\001';
+			while ((p = (char *)memchr(from, '\0',
+			    (size_t)(to - from))) != NULL) {
+				*p = '\001';
+				from = p + 1;
+			}
+			r->seen = (size_t)(to - r->buf);
 		}
 		if (r->seen < r->end || (r->at_end && r->start < r->end)) {
 			*line = r->buf + r->start;

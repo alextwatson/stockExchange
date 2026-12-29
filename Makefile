@@ -36,10 +36,10 @@ build/load: tools/load.c Makefile
 	@mkdir -p build
 	$(CC) $(CFLAGS) -o $@ tools/load.c
 
-# usage: make load RATE=100000 COUNT=1000000 SEED=1 BATCH=1000
+# usage: make load RATE=100000 COUNT=1000000 SEED=1 BATCH=50000
 # sends random commands live, RATE a second, without a log and then with one
 RATE = 100000
-BATCH = 1000
+BATCH = 50000
 load: COUNT = 1000000
 load: $(BIN) build/gen build/load
 	./build/gen $(COUNT) $(SEED) > build/load.txt
@@ -54,6 +54,7 @@ test: $(BIN)
 		echo "ok $$t"; \
 	done
 	@sh tests/live.sh $(BIN)
+	@sh tests/batch.sh $(BIN)
 	@for n in 1 3 100; do \
 		sh tests/recover.sh $(BIN) $$n || exit 1; \
 	done
@@ -68,9 +69,9 @@ compare: COUNT = 50000
 compare: $(BIN) build/gen $(MODEL)
 	@sh tests/compare.sh $(BIN) build/gen $(COUNT) $(SEED)
 
-# usage: make crash COUNT=100000 SEED=1 KILLS=100
+# usage: make crash COUNT=1000000 SEED=1 KILLS=100
 KILLS = 100
-crash: COUNT = 100000
+crash: COUNT = 1000000
 crash: $(BIN) build/gen
 	@sh tests/crash.sh $(BIN) build/gen $(COUNT) $(SEED) $(KILLS)
 

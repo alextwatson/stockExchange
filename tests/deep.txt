@@ -1,0 +1,33 @@
+# Prices far apart, and on both sides of where the tree of prices branches
+OPEN
+BUY 1 0.01
+BUY 2 0.32
+BUY 3 0.31
+BUY 4 10.24
+BUY 5 10.23
+BUY 6 0.33
+BUY 7 0.31
+SELL 1 10000000
+SELL 2 327.68
+SELL 3 327.67
+SELL 4 5368709.12
+SELL 5 5368709.11
+SELL 6 327.68
+
+# Empty some prices, and use them again
+CANCEL 2
+CANCEL 12
+CANCEL 9
+BUY 8 0.32
+SELL 7 5368709.11
+
+# Go through many prices at once
+SELL 20 0.31
+BUY 30 5368709.12 IMMEDIATE
+
+# The same in an auction
+CLOSE
+BUY 9 10000000
+SELL 9 0.01
+OPEN
+CLOSE

@@ -1,0 +1,44 @@
+#1 auction: nothing matched
+#2 market open
+#3 order 1: buy 1 at 0.01
+#4 order 2: buy 2 at 0.32
+#5 order 3: buy 3 at 0.31
+#6 order 4: buy 4 at 10.24
+#7 order 5: buy 5 at 10.23
+#8 order 6: buy 6 at 0.33
+#9 order 7: buy 7 at 0.31
+#10 order 8: sell 1 at 10000000.00
+#11 order 9: sell 2 at 327.68
+#12 order 10: sell 3 at 327.67
+#13 order 11: sell 4 at 5368709.12
+#14 order 12: sell 5 at 5368709.11
+#15 order 13: sell 6 at 327.68
+#16 cancelled order 2: 2 shares
+#17 cancelled order 12: 5 shares
+#18 cancelled order 9: 2 shares
+#19 order 14: buy 8 at 0.32
+#20 order 15: sell 7 at 5368709.11
+#21 order 16: sell 20 at 0.31
+#22   trade: 4 at 10.24 (buy order 4, sell order 16)
+#23   trade: 5 at 10.23 (buy order 5, sell order 16)
+#24   trade: 6 at 0.33 (buy order 6, sell order 16)
+#25   trade: 5 at 0.32 (buy order 14, sell order 16)
+#26 order 17: buy 30 at 5368709.12 immediate
+#27   trade: 3 at 327.67 (buy order 17, sell order 10)
+#28   trade: 6 at 327.68 (buy order 17, sell order 13)
+#29   trade: 7 at 5368709.11 (buy order 17, sell order 15)
+#30   trade: 4 at 5368709.12 (buy order 17, sell order 11)
+#31 cancelled order 17: 10 shares
+#32 market closed
+#33 order 18: buy 9 at 10000000.00
+#34 order 19: sell 9 at 0.01
+#35 auction: 9 shares at 5368709.12
+#36   trade: 9 at 5368709.12 (buy order 18, sell order 19)
+#37 market open
+#38 market closed
+still waiting:
+  order 8: sell 1 at 10000000.00
+  order 14: buy 3 at 0.32
+  order 3: buy 3 at 0.31
+  order 7: buy 7 at 0.31
+  order 1: buy 1 at 0.01
