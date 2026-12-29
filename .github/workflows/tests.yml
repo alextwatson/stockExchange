@@ -1,0 +1,29 @@
+name: tests
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  c-engine:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: make test
+      - run: make crash
+
+  compare-with-kotlin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Kotlin
+        run: |
+          curl -sSfLo /tmp/kotlin.zip https://github.com/JetBrains/kotlin/releases/download/v2.5.0/kotlin-compiler-2.5.0.zip
+          unzip -q /tmp/kotlin.zip -d /tmp
+          echo /tmp/kotlinc/bin >> "$GITHUB_PATH"
+      - run: make compare

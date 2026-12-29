@@ -1,5 +1,7 @@
 # stockExchange
 
+[![tests](https://github.com/alextwatson/stockExchange/actions/workflows/tests.yml/badge.svg)](https://github.com/alextwatson/stockExchange/actions/workflows/tests.yml)
+
 A mock stock exchange, written twice: a fast engine in K&R C, and a model of it
 in Kotlin that checks it.
 
