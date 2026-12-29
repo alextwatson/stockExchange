@@ -11,7 +11,8 @@ in Kotlin that checks it.
   [its README](kotlin-model/README.md).
 
 Running the same commands through both engines found a real bug in the C one: a
-zero byte in the input made it silently skip the next line.
+zero byte in the input made it silently skip the next line. `make compare` runs
+that check.
 
 To build and run the C engine:
 
@@ -19,6 +20,8 @@ To build and run the C engine:
     make run    # build and run tests/basic.txt, or add FILE=orders.txt
                 # and LOG=orders.log
     make test   # check the output for every file in tests/
+    make crash  # kill the exchange 100 times and check that it recovers
+    make compare # check the C engine against the Kotlin one (needs Kotlin)
     make random # write random commands to random.txt
     make load   # time the exchange under a steady load
     make clean  # remove build output

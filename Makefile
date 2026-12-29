@@ -58,7 +58,23 @@ test: $(BIN)
 		sh tests/recover.sh $(BIN) $$n || exit 1; \
 	done
 
+MODEL = kotlin-model/build/exchange.jar
+$(MODEL): $(wildcard kotlin-model/src/*.kt)
+	sh kotlin-model/build.sh
+
+# usage: make compare COUNT=50000 SEED=1
+# needs Kotlin; checks the C engine against the model in kotlin-model
+compare: COUNT = 50000
+compare: $(BIN) build/gen $(MODEL)
+	@sh tests/compare.sh $(BIN) build/gen $(COUNT) $(SEED)
+
+# usage: make crash COUNT=100000 SEED=1 KILLS=100
+KILLS = 100
+crash: COUNT = 100000
+crash: $(BIN) build/gen
+	@sh tests/crash.sh $(BIN) build/gen $(COUNT) $(SEED) $(KILLS)
+
 clean:
 	rm -rf build
 
-.PHONY: all run random load test clean
+.PHONY: all run random load test compare crash clean
