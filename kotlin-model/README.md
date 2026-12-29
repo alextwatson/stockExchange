@@ -1,4 +1,4 @@
-# Stock exchange, version 2
+# Stock exchange model in Kotlin
 
 A one-stock exchange in Kotlin. It is written to be correct and easy to check, not fast.
 

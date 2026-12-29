@@ -1,6 +1,19 @@
 # stockExchange
 
-A mock stock exchange written in K&R C.
+A mock stock exchange, written twice: a fast engine in K&R C, and a model of it
+in Kotlin that checks it.
+
+- **C** (`src/`): the exchange itself, with an event log, crash recovery and a
+  load test. The rest of this file is about it.
+- **Kotlin** (`kotlin-model/`): a separate engine for the same rules, written to
+  be correct and easy to check, not fast. Its tests include cases worked out by
+  hand, a rule checker and a second, simpler exchange to compare against. See
+  [its README](kotlin-model/README.md).
+
+Running the same commands through both engines found a real bug in the C one: a
+zero byte in the input made it silently skip the next line.
+
+To build and run the C engine:
 
     make        # build
     make run    # build and run tests/basic.txt, or add FILE=orders.txt
