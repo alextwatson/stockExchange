@@ -123,6 +123,27 @@ and 1% mistakes. All of them came through a file or a pipe, not a network.
 The 5 million commands made 3.2 million trades and left 163,000 orders waiting.
 With a log, forcing data onto the disk is what limits the speed.
 
+### Grouping orders by price
+
+At first, a new order that had to wait found its place by walking past every
+order at the same or a better price. The longer the list, the slower that got.
+Now a tree of the waiting prices leads straight to the right place. These are
+the times just before and just after that one change, without a log:
+
+| Commands                               | Before  | After   | Speedup |
+|----------------------------------------|---------|---------|---------|
+| 1 million random commands              | 3.75 s  | 0.36 s  | 10x     |
+| 10,000 orders that all wait            | 0.082 s | 0.006 s | 14x     |
+| 20,000 orders that all wait            | 0.481 s | 0.010 s | 47x     |
+| 40,000 orders that all wait            | 1.932 s | 0.018 s | 109x    |
+| 200,000 orders that all trade at once  | 0.058 s | 0.058 s | none    |
+
+The orders that all wait have random prices. The gain grows with the number
+waiting, and orders that trade at once gain nothing, as they never join the
+list. The results are the same either way.
+
+### Live load
+
 `make load` sends commands live at a steady rate and times each reply. The time
 runs from when a command was due to be sent, so if the exchange falls behind,
 the wait counts. These are the times within which 50%, 99% and 99.9% of the
