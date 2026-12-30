@@ -91,11 +91,13 @@ td { text-align: right; padding: 0 7px; height: 23px; }
 #chart line { stroke: var(--line); }
 #chart circle { fill: var(--ink); }
 #chart text { font: 11px var(--numbers); fill: var(--soft); }
+#chart .why { font: 13px system-ui, sans-serif; }
 
 .trades, .results { height: 264px; display: flex; flex-direction: column; }
 #trades { display: block; overflow-y: auto; flex: 1; }
-#trades thead, #trades tr { display: grid; grid-template-columns: repeat(4, 1fr); }
-#trades thead { display: block; position: sticky; top: 0; background: var(--panel); }
+#trades thead, #trades tbody { display: block; }
+#trades tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#trades thead { position: sticky; top: 0; background: var(--panel); }
 #trades td { line-height: 23px; }
 #results { list-style: none; overflow-y: auto; flex: 1; font: 12.5px/1.65 var(--numbers); }
 #results li { padding: 0 7px; white-space: pre-wrap; overflow-wrap: anywhere; }

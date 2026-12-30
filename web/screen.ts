@@ -68,8 +68,9 @@ function drawChart(market: Market) {
   chart.replaceChildren()
   chart.setAttribute('viewBox', '0 0 ' + width + ' ' + height)
   if (prices.length === 0) {
-    chart.setAttribute('aria-label', 'No trades yet')
-    add(chart, 'text', { x: width / 2, y: height / 2, 'text-anchor': 'middle' }, 'No trades yet')
+    const why = market.isOpen ? ['No trades yet'] : ['Market closed:', 'collecting orders until it opens']
+    chart.setAttribute('aria-label', why.join(' '))
+    why.forEach((text, i) => add(chart, 'text', { x: width / 2, y: height / 2 + i * 18, 'text-anchor': 'middle', class: 'why' }, text))
     return
   }
   const low = Math.min(...prices)
