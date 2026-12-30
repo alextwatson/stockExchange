@@ -152,6 +152,8 @@ amount. The tab counts how many agree, and lists each one that doesn't.
 - Bitstamp has kinds of orders that the engine doesn't. A post-only order goes
   away if it would trade at once, and a fill-or-kill order goes away if it can't
   trade in full. `web/feed.ts` applies both rules, with what waits in the engine.
+- A market order for a sum of dollars comes without an amount. The engine gets
+  the amount of each of its trades, and finds the other side and the price.
 - Amounts are in 0.00000001 bitcoin. An order of more than 10 bitcoin goes to the
   engine in parts, as that is the most it takes at once.
 - If the connection breaks, or a trade differs, it begins again with the whole

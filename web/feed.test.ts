@@ -53,7 +53,7 @@ function begin(from = book) {
   const mirror = new Mirror(engine, score, () => {})
   mirror.begin(from)
   const order = (at: number, id: string, side: Side, amount: string, price: string, subtype = 0): [string, OrderEvent] =>
-    ['order_created', { id_str: id, order_type: side === 'buy' ? 0 : 1, order_subtype: subtype, price_str: price, amount_str: amount, amount_at_create: amount, microtimestamp: String(at) }]
+    ['order_created', { id_str: id, order_type: side === 'buy' ? 0 : 1, order_subtype: subtype, price_str: price, amount_str: amount, amount_traded: '0', microtimestamp: String(at) }]
   return {
     engine, score, mirror,
     create: (...a: Parameters<typeof order>) => mirror.take(...order(...a)),
@@ -104,6 +104,29 @@ describe('the mirror', () => {
     t.trade(3000, 11, 21, '0.10000000', '99.00')
     t.later(3001)
     expect(t.score).toMatchObject({ agree: 3, differ: 0 })
+  })
+
+  // as Bitstamp sent them, but for the numbers
+  it('takes a market order for a sum of dollars, whose amount comes only as it trades', () => {
+    const t = begin()
+    const news = (event: string, traded: string, price: string) => t.mirror.take(event, { id_str: '20', order_type: 0, order_subtype: 1, price_str: price, amount_str: '0', amount_traded: traded, microtimestamp: '2000' })
+    t.trade(2000, 20, 13, '0.50000000', '101.00')
+    t.trade(2000, 20, 14, '0.20000000', '102.00')
+    news('order_created', '0', '999999999.00')
+    news('order_changed', '0.50000000', '101.00')
+    t.remove(2000, '13')
+    news('order_changed', '0.20000000', '102.00')
+    news('order_deleted', '0', '102.00')
+    t.later(9e9)
+    expect(t.score).toMatchObject({ agree: 2, differ: 0, orders: 1 })
+    expect(lines(t.engine).slice(2)).toEqual(['sell 80000000 at 102.00'])
+  })
+
+  it('gives the engine what is left of an order that moved to another price', () => {
+    const t = begin()
+    const moved = { id_str: '20', order_type: 0, order_subtype: 5, price_str: '100.00', amount_str: '0.00154221', amount_at_create: '0.01609769', amount_traded: '0', microtimestamp: '2000' }
+    t.mirror.take('order_created', moved)
+    expect(lines(t.engine).slice(4)).toEqual(['buy 154221 at 100.00'])
   })
 
   it('splits an order that is too large for the engine, and puts its trades together again', () => {

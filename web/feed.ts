@@ -12,7 +12,8 @@ const MOST = 1e9 // the most that the engine takes in one order, 10 bitcoin, and
 // 2 (market), 4, 6 and 20 were gone in the moment that they came. 4 often traded in part, so it is immediate or cancel.
 // All 30 of 6 and 20 traded in full: they may be fill or kill, and are taken as that.
 const POST_ONLY = 5
-const NEVER_WAIT = new Set([2, 4, 6, 20])
+const BY_VALUE = 1 // a market order for a sum of dollars: its amount is 0, until it trades
+const NEVER_WAIT = new Set([BY_VALUE, 2, 4, 6, 20])
 const ALL_OR_NOTHING = new Set([6, 20])
 const LATE = 3e6 // microseconds after which a trade that only one side made counts as a difference
 
@@ -24,7 +25,7 @@ export interface Matcher {
   fills(side: Side, price: number, qty: number): boolean
 }
 
-export interface OrderEvent { id_str: string; order_type: number; order_subtype: number; price_str: string; amount_str: string; amount_at_create: string; microtimestamp: string }
+export interface OrderEvent { id_str: string; order_type: number; order_subtype: number; price_str: string; amount_str: string; amount_traded: string; microtimestamp: string }
 export interface TradeEvent { buy_order_id: number; sell_order_id: number; price_str: string; amount_str: string; microtimestamp: string }
 export interface Snapshot { microtimestamp: string; bids: string[][]; asks: string[][] } // each: price, amount, id
 
@@ -72,9 +73,13 @@ export class Mirror {
     if (event === 'trade') {
       const t = data as TradeEvent
       this.add(this.theirs, String(t.buy_order_id), String(t.sell_order_id), cents(t.price_str), units(t.amount_str), at)
-    } else if (event === 'order_created') this.created(data as OrderEvent, at)
-    else if (event === 'order_deleted') this.deleted((data as OrderEvent).id_str, at)
-    else return
+    } else {
+      const o = data as OrderEvent
+      if (event === 'order_created') this.created(o, at)
+      else if (o.order_subtype === BY_VALUE) this.traded(o, at)
+      else if (event === 'order_deleted') this.deleted(o.id_str, at)
+      else return
+    }
     this.compare(at)
   }
 
@@ -91,9 +96,18 @@ export class Mirror {
       const other = this.engine.best(side === 'buy' ? 'sell' : 'buy')
       if (other > 0 && (side === 'buy' ? other <= price : other >= price)) return // it would trade at once, so it goes away
     }
-    if (ALL_OR_NOTHING.has(o.order_subtype) && !this.engine.fills(side, price, units(o.amount_at_create))) return
+    if (ALL_OR_NOTHING.has(o.order_subtype) && !this.engine.fills(side, price, units(o.amount_str))) return
     const all = { text: '', owners: [] as string[] }
-    this.order(all, o.id_str, side, price, units(o.amount_at_create), now)
+    // Not amount_at_create: an order that moved to another price has a new id, but there still its very first amount.
+    this.order(all, o.id_str, side, price, units(o.amount_str), now)
+    this.run(all, at)
+  }
+
+  /** A trade of an order for a sum of dollars. Only its amount is taken from the exchange: with whom, and at which price, is for the engine to find. */
+  private traded(o: OrderEvent, at: number) {
+    const side: Side = o.order_type === 0 ? 'buy' : 'sell'
+    const all = { text: '', owners: [] as string[] }
+    this.order(all, o.id_str, side, side === 'buy' ? MOST : 1, units(o.amount_traded), true)
     this.run(all, at)
   }
 
