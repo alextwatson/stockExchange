@@ -16,6 +16,24 @@ namespace {
 constexpr char HEADER[] = "stockExchange log 2\n";
 constexpr std::size_t HEADER_SIZE = sizeof HEADER - 1;
 
+// Read up to n bytes, fewer only at the end of the file. A single read may give
+// fewer at any time. Returns how many, or -1 on failure.
+ssize_t read_all(int fd, char *s, std::size_t n)
+{
+	std::size_t got = 0;
+	while (got < n) {
+		const ssize_t more = read(fd, s + got, n - got);
+		if (more < 0 && errno == EINTR)
+			continue;
+		if (more < 0)
+			return -1;
+		if (more == 0)
+			break;
+		got += static_cast<std::size_t>(more);
+	}
+	return static_cast<ssize_t>(got);
+}
+
 // wait until everything written to fd is on the disk; returns false on failure
 bool force(int fd)
 {
@@ -37,8 +55,12 @@ bool force_dir(const char *name)
 	Buffer dir;
 	if (!dir.grow(n + 2, 256))
 		return false;
-	std::memcpy(dir.data(), name, n);
-	std::strcpy(dir.data() + n, n == 0 ? "." : "");
+	if (n == 0)
+		std::strcpy(dir.data(), ".");
+	else {
+		std::memcpy(dir.data(), name, n);
+		dir.data()[n] = '\0';
+	}
 	const int fd = ::open(dir.data(), O_RDONLY);
 	if (fd < 0)
 		return false;
@@ -122,7 +144,7 @@ bool parse(char *text, Record &r)
 Checksum log_sum(Checksum sum, std::int64_t line_no, const char *command)
 {
 	char num[FMT_MAX + 1];
-	char *p = fmt_num(num, line_no);
+	char *p = fmt_num(num, static_cast<std::uint64_t>(line_no));
 	*p++ = ' ';
 	return crc(crc(sum, num, static_cast<std::size_t>(p - num)), command,
 	    std::strlen(command));
@@ -153,6 +175,8 @@ bool Log::write_out(const char *s, std::size_t n)
 		const ssize_t done = write(in_.fd(), s, n);
 		if (done < 0 && errno == EINTR)
 			continue;
+		if (done == 0)
+			errno = EIO;	// it would take nothing for ever
 		if (done <= 0)
 			return false;
 		s += done;
@@ -249,12 +273,16 @@ bool Log::check_all()
 		return fail("not a regular file");
 
 	char head[HEADER_SIZE];
-	const ssize_t n = read(fd, head, HEADER_SIZE);
+	const ssize_t n = read_all(fd, head, HEADER_SIZE);
 	if (n < 0)
 		return fail(std::strerror(errno));
 	if (std::memcmp(head, HEADER, static_cast<std::size_t>(n)) != 0)
 		return fail("not an event log of this version");
-	const bool is_new = n < static_cast<ssize_t>(HEADER_SIZE);	// or was cut short then
+	// A new log is emptied, so the size of the file must say too that it is new,
+	// or was cut short then.
+	const bool is_new = n < static_cast<ssize_t>(HEADER_SIZE);
+	if (is_new && st.st_size != n)
+		return fail("changed while in use");
 	if (!(is_new ? start() : check(st.st_size)))
 		return false;
 
@@ -270,6 +298,7 @@ bool Log::open(const char *name)
 	len_ = 0;
 	size_ = count_ = last_batch_ = last_line_ = 0;
 	sum_ = 0;
+	broken_ = false;
 	const int fd = ::open(name, O_RDWR | O_CREAT, 0666);
 	if (fd < 0)
 		return fail(std::strerror(errno));
@@ -296,6 +325,12 @@ bool Log::next(std::int64_t &line_no, char *&command)
 
 bool Log::append(std::int64_t line_no, const char *command, bool last)
 {
+	if (!is_open())
+		return fail("the log is not open");
+	if (broken_)
+		return fail("saving failed before, so nothing more is saved");
+	broken_ = true;		// until all went well
+
 	// a record is a number, a checksum, a mark, three spaces and a newline
 	const std::size_t n = std::strlen(command);
 	if (!buf_.grow(len_ + FMT_MAX + 8 + 1 + 3 + 1 + n, 65536))
@@ -303,7 +338,7 @@ bool Log::append(std::int64_t line_no, const char *command, bool last)
 
 	// the checksum starts with the number and a space, as in the record
 	char *const record = buf_.data() + len_;
-	char *p = fmt_num(record, line_no);
+	char *p = fmt_num(record, static_cast<std::uint64_t>(line_no));
 	*p++ = ' ';
 	sum_ = crc(crc(sum_, record, static_cast<std::size_t>(p - record)),
 	    command, n);
@@ -326,5 +361,6 @@ bool Log::append(std::int64_t line_no, const char *command, bool last)
 	}
 	count_++;
 	last_line_ = line_no;
+	broken_ = false;
 	return true;
 }

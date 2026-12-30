@@ -46,6 +46,12 @@ export class Engine {
     return 0
   }
 
+  /** The engine gives -1 for what it does not take, such as a price that is no number: a mistake of the page. */
+  private right(answer: number): number {
+    if (answer < 0) throw new Error('the engine was used wrongly')
+    return answer
+  }
+
   /** Begins again with an empty book. */
   restart() {
     this.c.start()
@@ -54,12 +60,12 @@ export class Engine {
 
   /** The best price that waits on a side, in cents, or 0. */
   best(side: Side): number {
-    return this.c.best(side === 'buy' ? 0 : 1)
+    return this.right(this.c.best(side === 'buy' ? 0 : 1))
   }
 
   /** Whether an order would trade in full at once. */
   fills(side: Side, price: number, qty: number): boolean {
-    return this.c.fills(side === 'buy' ? 0 : 1, price, qty) !== 0
+    return this.right(this.c.fills(side === 'buy' ? 0 : 1, price, qty)) !== 0
   }
 
   /** Runs commands, one on each line, and gives what the engine prints. */
@@ -68,7 +74,7 @@ export class Engine {
     const room = this.c.room(bytes.length)
     if (room === 0) throw new Error('the engine is out of memory')
     new Uint8Array(this.c.memory.buffer, room, bytes.length).set(bytes)
-    const ok = this.c.run(bytes.length)
+    const ok = this.right(this.c.run(bytes.length))
     const printed = this.printed
     this.printed = ''
     if (!ok) throw new Error('the engine is out of memory')

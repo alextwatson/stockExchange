@@ -100,9 +100,9 @@ void put_order(bool apart)
 		std::printf(" NORMAL");
 	std::printf("\n");
 
-	Shares unfilled;
-	if (book.submit(side, type, qty, price, ignore_trade, unfilled) == 0) {
-		std::fprintf(stderr, "gen: out of memory\n");
+	if (book.submit(side, type, qty, price, ignore_trade).status
+	    != Status::Done) {
+		std::fprintf(stderr, "gen: the book did not take an order\n");
 		std::exit(1);
 	}
 }
@@ -210,10 +210,10 @@ int main(int argc, char *argv[])
 		// nothing overlaps in the second session's auction
 		put_lines(batch, s == 2);
 		std::printf("OPEN\n");
-		book.open(ignore_auction, ignore_trade);
+		(void)book.open(ignore_auction, ignore_trade);
 		put_lines(left - batch - 2, false);
 		std::printf("CLOSE\n");
-		book.close();
+		(void)book.close();
 	}
 	if (std::fflush(stdout) != 0 || std::ferror(stdout)) {
 		std::perror("gen");

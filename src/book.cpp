@@ -52,6 +52,8 @@ bool Book::reserve()
 {
 	if (next_id_ >= cap_) {
 		const OrderId cap = cap_ != 0 ? cap_ * 2 : 64;
+		if (static_cast<std::uint64_t>(cap) > SIZE_MAX / sizeof *by_id_)
+			return false;
 		void *p = std::realloc(by_id_,
 		    static_cast<std::size_t>(cap) * sizeof *by_id_);
 		if (p == nullptr)
@@ -261,10 +263,79 @@ Book::Auction Book::auction() const
 
 Shares Book::cancel(OrderId id)
 {
-	if (find(id) == nullptr)
+	if (busy_ || find(id) == nullptr)
 		return 0;
 	Order *o = by_id_[id];
 	const Shares qty = o->qty;
 	discard(o);
 	return qty;
+}
+
+// Look through one side, and add what it has to orders and nodes.
+bool Book::check(Side side, std::int64_t &orders, std::int64_t &nodes) const
+{
+	const Line &line = at(side);
+	std::int64_t prices = 0;
+	const Order *prev = nullptr;
+	for (const Order *o = line.head; o != nullptr; prev = o, o = o->next) {
+		orders++;
+		if (o->prev != prev || o->side != side || o->type != Type::Normal
+		    || o->qty < 1 || o->qty > MAX_SHARES
+		    || o->price < 1 || o->price > MAX_PRICE || find(o->id) != o)
+			return false;
+		// the best price first, then the oldest
+		if (prev != nullptr && (better(side, o->price, prev->price)
+		    || (o->price == prev->price && o->id <= prev->id)))
+			return false;
+		if (o->next != nullptr && o->next->price == o->price)
+			continue;
+		// the last in line at its price: the tree leads to it
+		prices++;
+		const std::uint32_t key = key_of(*o);
+		const Node *n = line.root;
+		for (int up = STEPS - 1; up >= 0; up--) {
+			const int bit = branch_of(key, up);
+			if (n == nullptr || !(n->used & bit_of(bit)))
+				return false;
+			if (up == 0) {
+				if (n != o->leaf || n->branch[bit].last != o)
+					return false;
+			} else
+				n = n->branch[bit].node;
+		}
+		if (line.near != nullptr && line.near_key == key >> BITS
+		    && line.near != n)
+			return false;
+	}
+
+	// The tree has no other price, and no node without one. No side is deeper
+	// than STEPS, so this needs no more than that of the stack.
+	std::int64_t leaves = 0;
+	const auto walk = [&](const auto &self, const Node *n, int up) -> bool {
+		nodes++;
+		if (n->used == 0)
+			return false;
+		for (int bit = 0; bit < BRANCHES; bit++) {
+			if (!(n->used & bit_of(bit)))
+				continue;
+			if (up == 0)
+				leaves++;
+			else if (!self(self, n->branch[bit].node, up - 1))
+				return false;
+		}
+		return true;
+	};
+	return (line.root == nullptr || walk(walk, line.root, STEPS - 1))
+	    && leaves == prices;
+}
+
+bool Book::check() const
+{
+	std::int64_t orders = 0, nodes = 0, known = 0;
+	if (!check(Side::Buy, orders, nodes) || !check(Side::Sell, orders, nodes))
+		return false;
+	for (OrderId id = 0; id < cap_; id++)
+		known += by_id_[id] != nullptr;
+	return known == orders && orders_.taken() == orders
+	    && nodes_.taken() == nodes;
 }

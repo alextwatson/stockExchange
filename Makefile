@@ -1,5 +1,11 @@
 CXX = c++
-CXXFLAGS = -std=c++17 -g -O2 -Wall -Wextra
+WARN = -Wall -Wextra -Wconversion -Wshadow
+CXXFLAGS = -std=c++17 -g -O2 $(WARN) -fstack-protector-strong
+
+# The same with checks for wrong memory, overflow and other undefined behavior,
+# which end the program at the first. Slow, so only for tests.
+CHECKS = -std=c++17 -g -O1 $(WARN) -fsanitize=address,undefined \
+	-fno-sanitize-recover=all -fno-omit-frame-pointer -D_GLIBCXX_ASSERTIONS
 
 # only tools/load.c, whose K&R function definitions are intentional
 CC = cc
@@ -18,6 +24,20 @@ $(BIN): $(OBJ)
 build/%.o: src/%.cpp $(HDR) Makefile
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -c -o $@ $<
+
+CHECKED = build/checked/stockExchange
+$(CHECKED): $(SRC) $(HDR) Makefile
+	@mkdir -p build/checked
+	$(CXX) $(CHECKS) -o $@ $(SRC)
+
+build/checked/book_test: tests/book_test.cpp src/book.cpp $(HDR) Makefile
+	@mkdir -p build/checked
+	$(CXX) $(CHECKS) -o $@ tests/book_test.cpp src/book.cpp
+
+PARTS = src/line.cpp src/log.cpp src/out.cpp
+build/checked/parts_test: tests/parts_test.cpp $(PARTS) $(HDR) Makefile
+	@mkdir -p build/checked
+	$(CXX) $(CHECKS) -o $@ tests/parts_test.cpp $(PARTS)
 
 # usage: make run FILE=orders.txt LOG=orders.log
 FILE = tests/basic.txt
@@ -50,12 +70,17 @@ load: $(BIN) build/gen build/load
 	./build/load $(BIN) build/load.txt $(RATE)
 	./build/load $(BIN) build/load.txt $(RATE) build/load.log $(BATCH)
 
-# each tests/x.txt must produce exactly tests/x.out
-test: $(BIN)
+# each tests/x.txt must produce exactly tests/x.out, also with the checks
+test: $(BIN) $(CHECKED) build/checked/book_test build/checked/parts_test
+	@./build/checked/book_test
+	@./build/checked/parts_test build/parts_test.tmp 2> build/parts_test.err
 	@for t in tests/*.txt; do \
 		./$(BIN) $$t | diff $${t%.txt}.out - || exit 1; \
+		./$(CHECKED) $$t | diff $${t%.txt}.out - || exit 1; \
 		echo "ok $$t"; \
 	done
+	@sh tests/live.sh $(CHECKED)
+	@sh tests/recover.sh $(CHECKED) 3
 	@sh tests/live.sh $(BIN)
 	@sh tests/batch.sh $(BIN)
 	@for n in 1 3 100; do \

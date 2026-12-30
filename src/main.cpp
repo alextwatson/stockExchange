@@ -20,43 +20,27 @@ constexpr std::int64_t MAX_NUM = 1000000000;	// largest quantity, id, or price i
 constexpr int MAX_BATCH = 50000;	// most commands that can be saved at once
 constexpr std::size_t BATCH_TEXT = 1048576;	// a batch ends once it has this many bytes
 
+static_assert(MAX_NUM <= MAX_SHARES && MAX_NUM <= MAX_PRICE);
+
 // Results are written by hand into a buffer, as printf took most of the time.
-// These each add something at p, and return where it ends.
-
-char *put_text(char *p, const char *s)
-{
-	while (*s != '\0')
-		*p++ = *s++;
-	return p;
-}
-
-// the same for words between quotes, whose length the compiler knows
-template <std::size_t N>
-char *put(char *p, const char (&words)[N])
-{
-	std::memcpy(p, words, N - 1);
-	return p + N - 1;
-}
 
 // cents as dollars, such as 10.05
-char *put_price(char *p, Price price)
+Text put_price(Text t, Price price)
 {
-	p = fmt_num(p, price / 100);
-	*p++ = '.';
-	*p++ = static_cast<char>('0' + price % 100 / 10);
-	*p++ = static_cast<char>('0' + price % 10);
-	return p;
+	return t.put_num(price / 100).put_char('.')
+	    .put_char(static_cast<char>('0' + price % 100 / 10))
+	    .put_char(static_cast<char>('0' + price % 10));
 }
 
 // an order, such as "order 3: buy 200 at 10.00"
-char *put_order(char *p, OrderId id, Side side, Shares qty, Price price)
+Text put_order(Text t, OrderId id, Side side, Shares qty, Price price)
 {
-	p = put(p, "order ");
-	p = fmt_num(p, id);
-	p = side == Side::Buy ? put(p, ": buy ") : put(p, ": sell ");
-	p = fmt_num(p, qty);
-	p = put(p, " at ");
-	return put_price(p, price);
+	t.put("order ").put_num(id);
+	if (side == Side::Buy)
+		t.put(": buy ");
+	else
+		t.put(": sell ");
+	return put_price(t.put_num(qty).put(" at "), price);
 }
 
 // parse a whole number from 1 to MAX_NUM; returns 0 if s isn't one
@@ -132,8 +116,9 @@ public:
 	const Book &book() const { return book_; }
 
 private:
-	char *result();
-	void end_line(char *p);
+	bool counts();
+	Text result();
+	void end_line(Text t);
 	void say(const char *s);
 	void reject(const char *why);
 	void print_trade(const Order &buy, const Order &sell, Shares, Price);
@@ -150,62 +135,49 @@ private:
 	std::int64_t line_no_ = 0;	// the line being run
 };
 
-// Number a new line of results, and return where to put the rest of it, or
-// null if nothing is to be sent. Pass where it ends to end_line. Recovery
-// gives the same results the same numbers, so a receiver can skip any it has
-// already seen.
-char *Exchange::result()
+// Count a new line of results. Returns whether it is to be sent: then get it from
+// result, and pass it to end_line. Recovery gives the same results the same
+// numbers, so a receiver can skip any it has already seen.
+bool Exchange::counts()
 {
 	results_++;
-	if (muted_)
-		return nullptr;
-	char *p = out_.room();
-	*p++ = '#';
-	p = fmt_num(p, results_);
-	*p++ = ' ';
-	return p;
+	return !muted_;
 }
 
-void Exchange::end_line(char *p)
+// the start of a line of results, with its number
+Text Exchange::result()
 {
-	*p++ = '\n';
-	out_.done(p);
+	return out_.line().put_char('#').put_num(results_).put_char(' ');
+}
+
+void Exchange::end_line(Text t)
+{
+	out_.done(t.put_char('\n'));
 }
 
 // a result that is only words
 void Exchange::say(const char *s)
 {
-	if (char *p = result())
-		end_line(put_text(p, s));
+	if (counts())
+		end_line(result().put_text(s));
 }
 
 void Exchange::reject(const char *why)
 {
-	char *p = result();
-	if (p == nullptr)
-		return;
-	p = put(p, "line ");
-	p = fmt_num(p, line_no_);
-	p = put(p, " rejected: ");
-	end_line(put_text(p, why));
+	if (counts())
+		end_line(result().put("line ").put_num(line_no_).put(" rejected: ")
+		    .put_text(why));
 }
 
 void Exchange::print_trade(const Order &buy, const Order &sell, Shares qty,
     Price price)
 {
-	char *p = result();
-	if (p == nullptr)
+	if (!counts())
 		return;
-	p = put(p, "  trade: ");
-	p = fmt_num(p, qty);
-	p = put(p, " at ");
-	p = put_price(p, price);
-	p = put(p, " (buy order ");
-	p = fmt_num(p, buy.id);
-	p = put(p, ", sell order ");
-	p = fmt_num(p, sell.id);
-	*p++ = ')';
-	end_line(p);
+	Text t = result().put("  trade: ").put_num(qty).put(" at ");
+	t = put_price(t, price);
+	end_line(t.put(" (buy order ").put_num(buy.id).put(", sell order ")
+	    .put_num(sell.id).put_char(')'));
 }
 
 void Exchange::print_auction(Shares qty, Price price)
@@ -214,25 +186,16 @@ void Exchange::print_auction(Shares qty, Price price)
 		say("auction: nothing matched");
 		return;
 	}
-	char *p = result();
-	if (p == nullptr)
-		return;
-	p = put(p, "auction: ");
-	p = fmt_num(p, qty);
-	p = put(p, " shares at ");
-	end_line(put_price(p, price));
+	if (counts())
+		end_line(put_price(result().put("auction: ").put_num(qty)
+		    .put(" shares at "), price));
 }
 
 void Exchange::print_cancel(OrderId id, Shares qty)
 {
-	char *p = result();
-	if (p == nullptr)
-		return;
-	p = put(p, "cancelled order ");
-	p = fmt_num(p, id);
-	p = put(p, ": ");
-	p = fmt_num(p, qty);
-	end_line(put(p, " shares"));
+	if (counts())
+		end_line(result().put("cancelled order ").put_num(id).put(": ")
+		    .put_num(qty).put(" shares"));
 }
 
 // returns false only if out of memory
@@ -259,21 +222,22 @@ bool Exchange::order(Side side, int argc, char *argv[])
 		reject("order type must be NORMAL or IMMEDIATE");
 		return true;
 	}
-	if (char *p = result()) {
-		p = put_order(p, book_.next_id(), side, qty, price);
+	if (counts()) {
+		Text t = put_order(result(), book_.next_id(), side, qty, price);
 		if (type == Type::Immediate)
-			p = put(p, " immediate");
-		end_line(p);
+			t.put(" immediate");
+		end_line(t);
 	}
-	Shares unfilled;
-	const OrderId id = book_.submit(side, type, qty, price,
+	const Submitted got = book_.submit(side, type, qty, price,
 	    [this](const Order &buy, const Order &sell, Shares n, Price at) {
 		    print_trade(buy, sell, n, at);
-	    }, unfilled);
-	if (id == 0)
+	    });
+	if (got.status == Status::OutOfMemory)
 		return false;
-	if (type == Type::Immediate && unfilled > 0)
-		print_cancel(id, unfilled);
+	if (got.status != Status::Done)
+		reject("the book did not take it");	// checked above: a mistake here
+	else if (type == Type::Immediate && got.unfilled > 0)
+		print_cancel(got.id, got.unfilled);
 	return true;
 }
 
@@ -300,16 +264,15 @@ void Exchange::session(int argc, bool open)
 		reject(open ? "market is already open"
 		    : "market is already closed");
 	else if (open) {
-		book_.open(
+		const bool done = book_.open(
 		    [this](Shares n, Price at) { print_auction(n, at); },
 		    [this](const Order &buy, const Order &sell, Shares n, Price at) {
 			    print_trade(buy, sell, n, at);
 		    });
-		say("market open");
-	} else {
-		book_.close();
+		if (done)
+			say("market open");
+	} else if (book_.close())
 		say("market closed");
-	}
 }
 
 bool Exchange::run(char *line, std::int64_t line_no)
@@ -350,13 +313,14 @@ bool Exchange::run(char *line, std::int64_t line_no)
 // a report of the orders that still wait, which is not numbered
 void Exchange::print_waiting()
 {
-	char *p = put(out_.room(), "still waiting:");
+	Text head = out_.line();
+	head.put("still waiting:");
 	if (book_.first(Side::Buy) == nullptr && book_.first(Side::Sell) == nullptr)
-		p = put(p, "\n  none");
-	end_line(p);
+		head.put("\n  none");
+	end_line(head);
 	for (Side side : {Side::Sell, Side::Buy})
 		for (const Order *o = book_.first(side); o != nullptr; o = o->next)
-			end_line(put_order(put(out_.room(), "  "), o->id, side,
+			end_line(put_order(out_.line().put("  "), o->id, side,
 			    o->qty, o->price));
 }
 
