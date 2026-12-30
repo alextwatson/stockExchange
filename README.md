@@ -2,28 +2,28 @@
 
 [![tests](https://github.com/alextwatson/stockExchange/actions/workflows/tests.yml/badge.svg)](https://github.com/alextwatson/stockExchange/actions/workflows/tests.yml)
 
-A mock stock exchange, written twice: a fast engine in K&R C, and a model of it
+A mock stock exchange, written twice: a fast engine in C++, and a model of it
 in Kotlin that checks it.
 
-- **C** (`src/`): the exchange itself, with an event log, crash recovery and a
+- **C++** (`src/`): the exchange itself, with an event log, crash recovery and a
   load test. The rest of this file is about it.
 - **Kotlin** (`kotlin-model/`): a separate engine for the same rules, written to
   be correct and easy to check, not fast. Its tests include cases worked out by
   hand, a rule checker and a second, simpler exchange to compare against. See
   [its README](kotlin-model/README.md).
 
-Running the same commands through both engines found a real bug in the C one: a
+Running the same commands through both engines found a real bug in the fast one: a
 zero byte in the input made it silently skip the next line. `make compare` runs
 that check.
 
-To build and run the C engine:
+To build and run the C++ engine, with a compiler for C++17:
 
     make        # build
     make run    # build and run tests/basic.txt, or add FILE=orders.txt
                 # and LOG=orders.log
     make test   # check the output for every file in tests/
     make crash  # kill the exchange 100 times and check that it recovers
-    make compare # check the C engine against the Kotlin one (needs Kotlin)
+    make compare # check the C++ engine against the Kotlin one (needs Kotlin)
     make random # write random commands to random.txt
     make load   # time the exchange under a steady load
     make clean  # remove build output
@@ -53,7 +53,7 @@ Blank lines and lines starting with `#` are skipped.
 `make random COUNT=50000 SEED=7 OUT=big.txt` writes a file of random orders,
 cancels, sessions and deliberate mistakes. The settings default to 10000 lines,
 seed 1 and `random.txt`, and an existing file is overwritten. The same count and
-seed always give the same commands. The generator is `tools/gen.c`.
+seed always give the same commands. The generator is `tools/gen.cpp`.
 
 ## Output
 
@@ -132,9 +132,9 @@ the saved commands, then carries on from the next line of the input.
 this project in [GoCoder](https://test.gocoder.io/app/), open `index.html` and
 click Run.
 
-- **Live** trades on the C engine in `src/`, compiled to WebAssembly: place and
+- **Live** trades on the C++ engine in `src/`, compiled to WebAssembly: place and
   cancel orders, open and close the market, and start random traders.
-  `web/engine.c` includes `src/main.c` as it is, and gives it commands from the
+  `web/engine.cpp` includes `src/main.cpp` as it is, and gives it commands from the
   page in place of a file. There is no log, so a new day starts empty.
 - **Replay** plays back what a run of the engine printed, step by step.
 
@@ -144,7 +144,7 @@ click Run.
 ### Checked against a real exchange
 
 Bitstamp sends every order and every trade, free and without a key. The Market
-feed tab begins with the whole order book, then gives the C engine each new
+feed tab begins with the whole order book, then gives the engine each new
 order and each cancellation. The engine matches them itself, and its trades are
 compared with those that the exchange reports: the same buyer, seller, price and
 amount. The tab counts how many agree, and lists each one that doesn't.
@@ -162,14 +162,20 @@ amount. The tab counts how many agree, and lists each one that doesn't.
 
 `web/market.ts` rebuilds the book from the results alone. Its tests check that
 it ends with the same waiting orders as the engine, for every file in `tests/`.
-The page needs a GoCoder that can compile C for a page, with an import such as
-`./engine.c?wasm`.
+The page needs a GoCoder that can compile C++ for a page, with an import such
+as `./engine.cpp?wasm`.
 
 ## Performance
 
-The exchange uses one thread. The commands are random ones from `tools/gen.c`:
+The exchange uses one thread. The commands are random ones from `tools/gen.cpp`:
 mostly orders, about 10% cancels and 1% mistakes. All of them came through a
 file or a pipe, not a network.
+
+The engine was written in C first, and every number below was measured with that
+version. The one in C++ has the same design and prints the same results. In a web
+page it takes 4 to 8% longer, as its numbers there have 64 bits, where those of
+the C version had 32. That made auctions of more than 2.1 billion shares wrong
+there. It has not been timed outside a page yet.
 
 These compare it with the version before results were written by hand, the log
 was saved in one write a batch, and the tree of prices was replaced. Both ran
@@ -242,8 +248,8 @@ more than about 16,000 commands/s fit through a disk that takes 6 ms.
 
 ## Style
 
-- K&R (pre-ANSI) function definitions: parameter types are declared between
-  the parameter list and the body.
-- Function declarations have no prototypes (`int add();`), so the compiler does
-  not check argument counts or types at call sites.
-- Compiled as C89: `/* */` comments, and variables declared at the top of a block.
+- C++17, without exceptions: running out of memory is reported by what a function
+  returns. `Buffer` and `Pool` are used where `std::vector` could only throw.
+- What a class opens or allocates, it closes or frees by itself.
+- Shares, prices and order ids have 64 bits everywhere.
+- `tools/load.c`, which only sends commands, is still K&R C.

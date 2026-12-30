@@ -1,0 +1,19 @@
+#1 order 1: buy 1000000000 at 10.00
+#2 order 2: buy 1000000000 at 10.00
+#3 order 3: buy 1000000000 at 10.00
+#4 order 4: buy 1000000000 at 10.00
+#5 order 5: buy 1000000000 at 10.00
+#6 order 6: sell 1000000000 at 10.00
+#7 order 7: sell 1000000000 at 10.00
+#8 order 8: sell 1000000000 at 10.00
+#9 order 9: sell 1000000000 at 10.00
+#10 order 10: sell 1000000000 at 10.00
+#11 auction: 5000000000 shares at 10.00
+#12   trade: 1000000000 at 10.00 (buy order 1, sell order 6)
+#13   trade: 1000000000 at 10.00 (buy order 2, sell order 7)
+#14   trade: 1000000000 at 10.00 (buy order 3, sell order 8)
+#15   trade: 1000000000 at 10.00 (buy order 4, sell order 9)
+#16   trade: 1000000000 at 10.00 (buy order 5, sell order 10)
+#17 market open
+still waiting:
+  none

@@ -1,4 +1,4 @@
-// main.ts - the page: trades live on the C engine, or replays what a run of it printed.
+// main.ts - the page: trades live on the C++ engine, or replays what a run of it printed.
 
 import './style.css'
 import sample from './sample.txt?raw'

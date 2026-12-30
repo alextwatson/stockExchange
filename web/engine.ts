@@ -1,6 +1,6 @@
-// engine.ts - the C engine of the exchange, running in this page: see engine.c.
+// engine.ts - the C++ engine of the exchange, running in this page: see engine.cpp.
 
-import program from './engine.c?wasm'
+import program from './engine.cpp?wasm'
 import type { Side } from './market'
 
 interface Exports {
@@ -21,7 +21,7 @@ export class Engine {
 
   static async load(): Promise<Engine> {
     let engine: Engine | null = null
-    // What the engine asks of its system: only to print. The rest of src/main.c, such as its files, is not used here.
+    // What the engine asks of its system: only to print. The rest of src/main.cpp, such as its files, is not used here.
     const system: Record<string, (...args: number[]) => number> = {
       fd_write: (_fd, list, count, written) => engine!.print(list, count, written),
     }

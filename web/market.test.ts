@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { dollars, Market, readLine } from './market'
 
-const runs = ['auction', 'basic', 'deep', 'immediate', 'longlines', 'rejects', 'zerobyte']
+const runs = ['auction', 'basic', 'deep', 'immediate', 'large', 'longlines', 'rejects', 'zerobyte']
 
 describe('a run of the engine', () => {
   for (const name of runs) {

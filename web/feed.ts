@@ -1,4 +1,4 @@
-// feed.ts - the live orders and trades of Bitstamp, a real exchange, and a check of the C engine with them.
+// feed.ts - the live orders and trades of Bitstamp, a real exchange, and a check of the C++ engine with them.
 //
 // The engine gets every order of the exchange and matches it itself. Its trades must be those of the exchange.
 // Amounts are in units of 0.00000001 bitcoin, and prices in cents.
