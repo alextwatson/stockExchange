@@ -1,0 +1,716 @@
+#1 order 1: buy 115 at 100.16
+#2 order 2: buy 132 at 99.62
+#3 order 3: sell 84 at 100.23
+#4 order 4: sell 110 at 100.32
+#5 order 5: sell 161 at 100.46
+#6 order 6: sell 3695 at 100.38
+#7 order 7: buy 101 at 99.79
+#8 order 8: buy 117 at 99.37
+#9 order 9: sell 133 at 99.65
+#10 order 10: sell 91 at 100.74
+#11 order 11: sell 160 at 100.07
+#12 order 12: sell 157 at 100.77 immediate
+#13 cancelled order 12: 157 shares
+#14 order 13: buy 11 at 100.52 immediate
+#15 cancelled order 13: 11 shares
+#16 order 14: sell 188 at 99.73
+#17 order 15: sell 114 at 100.72
+#18 cancelled order 2: 132 shares
+#19 order 16: sell 198 at 99.58 immediate
+#20 cancelled order 16: 198 shares
+#21 order 17: buy 74 at 100.12
+#22 order 18: buy 168 at 99.66 immediate
+#23 cancelled order 18: 168 shares
+#24 order 19: sell 52 at 99.57
+#25 order 20: buy 17 at 100.25
+#26 order 21: buy 168 at 100.48 immediate
+#27 cancelled order 21: 168 shares
+#28 order 22: sell 52 at 100.25
+#29 order 23: buy 193 at 98.95
+#30 order 24: sell 181 at 100.21
+#31 order 25: sell 177 at 100.27 immediate
+#32 cancelled order 25: 177 shares
+#33 order 26: sell 26 at 100.01
+#34 order 27: sell 21 at 100.10
+#35 order 28: sell 139 at 100.71 immediate
+#36 cancelled order 28: 139 shares
+#37 order 29: buy 118 at 100.02 immediate
+#38 cancelled order 29: 118 shares
+#39 order 30: buy 52 at 99.78
+#40 order 31: sell 25 at 100.05
+#41 order 32: sell 179 at 100.23
+#42 order 33: sell 88 at 100.12
+#43 order 34: sell 120 at 100.45
+#44 cancelled order 34: 120 shares
+#45 order 35: sell 157 at 99.83
+#46 order 36: sell 31 at 100.08
+#47 order 37: sell 22 at 100.60
+#48 order 38: buy 198 at 99.76
+#49 cancelled order 14: 188 shares
+#50 order 39: buy 120 at 99.66
+#51 order 40: sell 60 at 99.83
+#52 cancelled order 35: 157 shares
+#53 order 41: sell 174 at 100.47
+#54 order 42: sell 140 at 99.94
+#55 order 43: buy 104 at 100.10
+#56 order 44: buy 150 at 100.24
+#57 order 45: sell 76 at 100.25
+#58 order 46: buy 56 at 99.92
+#59 order 47: sell 129 at 99.80 immediate
+#60 cancelled order 47: 129 shares
+#61 order 48: buy 91 at 99.53
+#62 order 49: sell 94 at 100.07
+#63 order 50: sell 134 at 100.77 immediate
+#64 cancelled order 50: 134 shares
+#65 order 51: sell 34 at 100.70
+#66 cancelled order 33: 88 shares
+#67 order 52: sell 149 at 100.21
+#68 order 53: sell 159 at 99.68
+#69 cancelled order 24: 181 shares
+#70 cancelled order 26: 26 shares
+#71 order 54: buy 142 at 99.98
+#72 order 55: buy 57 at 99.98
+#73 order 56: sell 2 at 100.43
+#74 order 57: sell 114 at 100.83
+#75 order 58: buy 133 at 99.48 immediate
+#76 cancelled order 58: 133 shares
+#77 cancelled order 56: 2 shares
+#78 order 59: sell 163 at 100.67
+#79 order 60: sell 58 at 100.21 immediate
+#80 cancelled order 60: 58 shares
+#81 cancelled order 40: 60 shares
+#82 order 61: sell 138 at 100.08
+#83 order 62: buy 162 at 99.71
+#84 order 63: buy 163 at 100.52
+#85 order 64: sell 30 at 100.00
+#86 order 65: sell 67 at 100.20 immediate
+#87 cancelled order 65: 67 shares
+#88 order 66: buy 116 at 99.41 immediate
+#89 cancelled order 66: 116 shares
+#90 order 67: sell 12 at 99.89 immediate
+#91 cancelled order 67: 12 shares
+#92 order 68: sell 21 at 99.55 immediate
+#93 cancelled order 68: 21 shares
+#94 order 69: sell 165 at 100.08
+#95 order 70: sell 142 at 100.30
+#96 auction: 623 shares at 100.07
+#97   trade: 52 at 100.07 (buy order 63, sell order 19)
+#98   trade: 111 at 100.07 (buy order 63, sell order 9)
+#99   trade: 17 at 100.07 (buy order 20, sell order 9)
+#100   trade: 5 at 100.07 (buy order 44, sell order 9)
+#101   trade: 145 at 100.07 (buy order 44, sell order 53)
+#102   trade: 14 at 100.07 (buy order 1, sell order 53)
+#103   trade: 101 at 100.07 (buy order 1, sell order 42)
+#104   trade: 39 at 100.07 (buy order 17, sell order 42)
+#105   trade: 30 at 100.07 (buy order 17, sell order 64)
+#106   trade: 5 at 100.07 (buy order 17, sell order 31)
+#107   trade: 20 at 100.07 (buy order 43, sell order 31)
+#108   trade: 84 at 100.07 (buy order 43, sell order 11)
+#109 market open
+#110 order 71: buy 121 at 100.78
+#111   trade: 76 at 100.07 (buy order 71, sell order 11)
+#112   trade: 45 at 100.07 (buy order 71, sell order 49)
+#113 order 72: sell 64 at 100.77
+#114 order 73: sell 69 at 99.90 immediate
+#115   trade: 69 at 99.98 (buy order 54, sell order 73)
+#116 order 74: sell 121 at 100.51
+#117 order 75: buy 100 at 99.58 immediate
+#118 cancelled order 75: 100 shares
+#119 order 76: buy 31 at 100.02
+#120 order 77: sell 133 at 99.95
+#121   trade: 31 at 100.02 (buy order 76, sell order 77)
+#122   trade: 73 at 99.98 (buy order 54, sell order 77)
+#123   trade: 29 at 99.98 (buy order 55, sell order 77)
+#124 line 89 rejected: expected BUY or SELL, then shares, price, type
+#125 order 78: buy 132 at 100.77 immediate
+#126   trade: 49 at 100.07 (buy order 78, sell order 49)
+#127   trade: 31 at 100.08 (buy order 78, sell order 36)
+#128   trade: 52 at 100.08 (buy order 78, sell order 61)
+#129 order 79: buy 146 at 99.14
+#130 order 80: buy 99 at 100.06
+#131 cancelled order 37: 22 shares
+#132 order 81: sell 199 at 100.34
+#133 order 82: sell 15 at 99.70
+#134   trade: 15 at 100.06 (buy order 80, sell order 82)
+#135 cancelled order 55: 28 shares
+#136 order 83: sell 198 at 100.88 immediate
+#137 cancelled order 83: 198 shares
+#138 cancelled order 81: 199 shares
+#139 order 84: sell 13 at 99.94 immediate
+#140   trade: 13 at 100.06 (buy order 80, sell order 84)
+#141 order 85: buy 131 at 100.17
+#142   trade: 86 at 100.08 (buy order 85, sell order 61)
+#143   trade: 45 at 100.08 (buy order 85, sell order 69)
+#144 order 86: sell 182 at 100.04
+#145   trade: 71 at 100.06 (buy order 80, sell order 86)
+#146 cancelled order 86: 111 shares
+#147 order 87: sell 40 at 100.07
+#148 order 88: sell 5 at 100.75
+#149 order 89: buy 109 at 100.38
+#150   trade: 40 at 100.07 (buy order 89, sell order 87)
+#151   trade: 69 at 100.08 (buy order 89, sell order 69)
+#152 order 90: buy 50 at 100.73
+#153   trade: 50 at 100.08 (buy order 90, sell order 69)
+#154 order 91: sell 154 at 100.35
+#155 cancelled order 6: 3695 shares
+#156 order 92: sell 95 at 100.21
+#157 order 93: buy 2 at 99.68
+#158 cancelled order 41: 174 shares
+#159 order 94: buy 100 at 99.63
+#160 cancelled order 88: 5 shares
+#161 order 95: buy 196 at 100.07 immediate
+#162 cancelled order 95: 196 shares
+#163 order 96: buy 73 at 100.00 immediate
+#164 cancelled order 96: 73 shares
+#165 order 97: buy 29 at 99.61
+#166 order 98: buy 5 at 99.68 immediate
+#167 cancelled order 98: 5 shares
+#168 order 99: buy 22 at 99.56
+#169 order 100: sell 31 at 100.20 immediate
+#170 cancelled order 100: 31 shares
+#171 order 101: buy 117 at 99.77
+#172 order 102: buy 62 at 99.99
+#173 cancelled order 39: 120 shares
+#174 cancelled order 30: 52 shares
+#175 order 103: buy 160 at 100.57 immediate
+#176   trade: 1 at 100.08 (buy order 103, sell order 69)
+#177   trade: 21 at 100.10 (buy order 103, sell order 27)
+#178   trade: 138 at 100.21 (buy order 103, sell order 52)
+#179 order 104: sell 42 at 100.81
+#180 order 105: sell 98 at 100.72
+#181 order 106: buy 56 at 99.87 immediate
+#182 cancelled order 106: 56 shares
+#183 order 107: sell 120 at 100.97 immediate
+#184 cancelled order 107: 120 shares
+#185 order 108: sell 189 at 99.83
+#186   trade: 62 at 99.99 (buy order 102, sell order 108)
+#187   trade: 56 at 99.92 (buy order 46, sell order 108)
+#188 order 109: buy 79 at 100.40
+#189   trade: 71 at 99.83 (buy order 109, sell order 108)
+#190   trade: 8 at 100.21 (buy order 109, sell order 52)
+#191 order 110: buy 3823 at 100.20
+#192 order 111: sell 22 at 99.50
+#193   trade: 22 at 100.20 (buy order 110, sell order 111)
+#194 order 112: sell 35 at 101.01 immediate
+#195 cancelled order 112: 35 shares
+#196 order 113: sell 82 at 100.17
+#197   trade: 82 at 100.20 (buy order 110, sell order 113)
+#198 order 114: sell 4874 at 100.16
+#199   trade: 3719 at 100.20 (buy order 110, sell order 114)
+#200 cancelled order 51: 34 shares
+#201 order 115: buy 177 at 99.24
+#202 order 116: sell 49 at 100.32 immediate
+#203 cancelled order 116: 49 shares
+#204 order 117: buy 157 at 99.70
+#205 order 118: sell 117 at 99.81 immediate
+#206 cancelled order 118: 117 shares
+#207 order 119: buy 57 at 99.74 immediate
+#208 cancelled order 119: 57 shares
+#209 order 120: sell 154 at 99.96 immediate
+#210 cancelled order 120: 154 shares
+#211 order 121: sell 179 at 101.05
+#212 order 122: buy 24 at 99.79
+#213 order 123: buy 3278 at 99.76
+#214 order 124: sell 75 at 99.80
+#215 order 125: sell 147 at 100.13
+#216 order 126: sell 3510 at 100.76
+#217 order 127: buy 16 at 100.18
+#218   trade: 16 at 99.80 (buy order 127, sell order 124)
+#219 order 128: sell 42 at 100.60
+#220 order 129: sell 190 at 99.84
+#221 order 130: buy 179 at 100.07
+#222   trade: 59 at 99.80 (buy order 130, sell order 124)
+#223   trade: 120 at 99.84 (buy order 130, sell order 129)
+#224 order 131: buy 165 at 100.93
+#225   trade: 70 at 99.84 (buy order 131, sell order 129)
+#226   trade: 95 at 100.13 (buy order 131, sell order 125)
+#227 order 132: buy 113 at 100.24
+#228   trade: 52 at 100.13 (buy order 132, sell order 125)
+#229   trade: 61 at 100.16 (buy order 132, sell order 114)
+#230 line 155 rejected: bad number of shares
+#231 order 133: sell 78 at 100.67
+#232 order 134: sell 176 at 99.92
+#233 order 135: buy 117 at 100.68
+#234   trade: 117 at 99.92 (buy order 135, sell order 134)
+#235 order 136: sell 85 at 100.23
+#236 order 137: buy 39 at 99.48
+#237 order 138: sell 114 at 100.07
+#238 order 139: buy 33 at 100.08
+#239   trade: 33 at 99.92 (buy order 139, sell order 134)
+#240 order 140: buy 179 at 99.25
+#241 order 141: sell 10 at 101.03
+#242 order 142: sell 189 at 100.20
+#243 order 143: sell 42 at 100.64
+#244 order 144: buy 131 at 99.92
+#245   trade: 26 at 99.92 (buy order 144, sell order 134)
+#246 order 145: buy 132 at 99.62
+#247 order 146: sell 9 at 100.45
+#248 order 147: buy 147 at 99.92
+#249 order 148: buy 154 at 99.75
+#250 order 149: sell 61 at 100.22 immediate
+#251 cancelled order 149: 61 shares
+#252 order 150: sell 182 at 100.63
+#253 order 151: sell 190 at 100.45
+#254 order 152: buy 89 at 99.99
+#255 order 153: sell 36 at 99.67 immediate
+#256   trade: 36 at 99.99 (buy order 152, sell order 153)
+#257 cancelled order 115: 177 shares
+#258 order 154: buy 18 at 99.76
+#259 order 155: buy 39 at 100.30 immediate
+#260   trade: 39 at 100.07 (buy order 155, sell order 138)
+#261 order 156: buy 20 at 99.42
+#262 order 157: buy 91 at 100.19
+#263   trade: 75 at 100.07 (buy order 157, sell order 138)
+#264   trade: 16 at 100.16 (buy order 157, sell order 114)
+#265 order 158: buy 101 at 100.14
+#266 order 159: sell 149 at 100.38 immediate
+#267 cancelled order 159: 149 shares
+#268 cancelled order 147: 147 shares
+#269 cancelled order 146: 9 shares
+#270 order 160: sell 41 at 100.77
+#271 order 161: sell 123 at 100.41
+#272 order 162: buy 90 at 100.68
+#273   trade: 90 at 100.16 (buy order 162, sell order 114)
+#274 order 163: sell 20 at 99.96
+#275   trade: 20 at 100.14 (buy order 158, sell order 163)
+#276 order 164: sell 117 at 99.99
+#277   trade: 81 at 100.14 (buy order 158, sell order 164)
+#278   trade: 36 at 99.99 (buy order 152, sell order 164)
+#279 cancelled order 142: 189 shares
+#280 order 165: sell 99 at 99.74
+#281   trade: 17 at 99.99 (buy order 152, sell order 165)
+#282   trade: 82 at 99.92 (buy order 144, sell order 165)
+#283 order 166: buy 28 at 99.22
+#284 order 167: sell 122 at 99.65
+#285   trade: 23 at 99.92 (buy order 144, sell order 167)
+#286   trade: 99 at 99.79 (buy order 7, sell order 167)
+#287 order 168: sell 100 at 99.85
+#288 order 169: sell 69 at 99.53
+#289   trade: 2 at 99.79 (buy order 7, sell order 169)
+#290   trade: 24 at 99.79 (buy order 122, sell order 169)
+#291   trade: 43 at 99.77 (buy order 101, sell order 169)
+#292 cancelled order 128: 42 shares
+#293 order 170: sell 18 at 100.19
+#294 order 171: sell 52 at 99.88 immediate
+#295 cancelled order 171: 52 shares
+#296 order 172: buy 140 at 99.39
+#297 order 173: sell 13 at 100.51
+#298 order 174: buy 126 at 99.88
+#299   trade: 100 at 99.85 (buy order 174, sell order 168)
+#300 order 175: buy 124 at 99.68
+#301 order 176: sell 137 at 100.07
+#302 order 177: sell 19 at 99.97
+#303 order 178: sell 10 at 100.59 immediate
+#304 cancelled order 178: 10 shares
+#305 order 179: buy 179 at 99.87
+#306 order 180: buy 66 at 99.96
+#307 cancelled order 97: 29 shares
+#308 order 181: buy 184 at 100.63 immediate
+#309   trade: 19 at 99.97 (buy order 181, sell order 177)
+#310   trade: 137 at 100.07 (buy order 181, sell order 176)
+#311   trade: 28 at 100.16 (buy order 181, sell order 114)
+#312 order 182: buy 113 at 100.01
+#313 order 183: buy 135 at 100.28
+#314   trade: 135 at 100.16 (buy order 183, sell order 114)
+#315 order 184: buy 18 at 99.93
+#316 order 185: buy 77 at 100.28
+#317   trade: 77 at 100.16 (buy order 185, sell order 114)
+#318 order 186: sell 188 at 99.86 immediate
+#319   trade: 113 at 100.01 (buy order 182, sell order 186)
+#320   trade: 66 at 99.96 (buy order 180, sell order 186)
+#321   trade: 9 at 99.93 (buy order 184, sell order 186)
+#322 order 187: sell 9 at 100.05 immediate
+#323 cancelled order 187: 9 shares
+#324 order 188: buy 90 at 100.06
+#325 order 189: sell 22 at 99.90
+#326   trade: 22 at 100.06 (buy order 188, sell order 189)
+#327 cancelled order 151: 190 shares
+#328 order 190: sell 31 at 99.96
+#329   trade: 31 at 100.06 (buy order 188, sell order 190)
+#330 order 191: buy 7 at 99.63 immediate
+#331 cancelled order 191: 7 shares
+#332 order 192: buy 98 at 99.92
+#333 order 193: sell 164 at 100.73
+#334 order 194: buy 75 at 100.13
+#335 order 195: sell 134 at 99.56 immediate
+#336   trade: 75 at 100.13 (buy order 194, sell order 195)
+#337   trade: 37 at 100.06 (buy order 188, sell order 195)
+#338   trade: 9 at 99.93 (buy order 184, sell order 195)
+#339   trade: 13 at 99.92 (buy order 192, sell order 195)
+#340 order 196: sell 9 at 100.25
+#341 order 197: sell 33 at 99.84
+#342   trade: 33 at 99.92 (buy order 192, sell order 197)
+#343 order 198: buy 199 at 99.73
+#344 cancelled order 150: 182 shares
+#345 order 199: sell 60 at 99.81
+#346   trade: 52 at 99.92 (buy order 192, sell order 199)
+#347   trade: 8 at 99.88 (buy order 174, sell order 199)
+#348 order 200: sell 175 at 100.68
+#349 order 201: buy 152 at 99.99
+#350 order 202: buy 156 at 99.86
+#351 order 203: buy 148 at 99.66
+#352 order 204: sell 73 at 100.07
+#353 order 205: sell 113 at 100.30
+#354 order 206: buy 70 at 99.48
+#355 order 207: buy 135 at 100.04
+#356 order 208: buy 138 at 99.46 immediate
+#357 cancelled order 208: 138 shares
+#358 order 209: sell 27 at 99.88
+#359   trade: 27 at 100.04 (buy order 207, sell order 209)
+#360 order 210: sell 54 at 100.56
+#361 order 211: buy 105 at 99.96
+#362 order 212: sell 3465 at 100.04
+#363   trade: 108 at 100.04 (buy order 207, sell order 212)
+#364 order 213: sell 1924 at 100.34
+#365 order 214: buy 189 at 99.89 immediate
+#366 cancelled order 214: 189 shares
+#367 order 215: sell 5 at 100.54 immediate
+#368 cancelled order 215: 5 shares
+#369 cancelled order 136: 85 shares
+#370 order 216: sell 1336 at 99.54
+#371   trade: 152 at 99.99 (buy order 201, sell order 216)
+#372   trade: 105 at 99.96 (buy order 211, sell order 216)
+#373   trade: 18 at 99.88 (buy order 174, sell order 216)
+#374   trade: 179 at 99.87 (buy order 179, sell order 216)
+#375   trade: 156 at 99.86 (buy order 202, sell order 216)
+#376   trade: 74 at 99.77 (buy order 101, sell order 216)
+#377   trade: 198 at 99.76 (buy order 38, sell order 216)
+#378   trade: 454 at 99.76 (buy order 123, sell order 216)
+#379 order 217: sell 178 at 99.86
+#380 order 218: sell 141 at 99.91 immediate
+#381 cancelled order 218: 141 shares
+#382 order 219: buy 63 at 100.34 immediate
+#383   trade: 63 at 99.86 (buy order 219, sell order 217)
+#384 order 220: buy 66 at 100.25
+#385   trade: 66 at 99.86 (buy order 220, sell order 217)
+#386 order 221: sell 179 at 99.68 immediate
+#387   trade: 179 at 99.76 (buy order 123, sell order 221)
+#388 order 222: buy 120 at 98.91
+#389 order 223: sell 38 at 99.82
+#390 order 224: sell 2 at 100.26
+#391 order 225: buy 72 at 100.02 immediate
+#392   trade: 38 at 99.82 (buy order 225, sell order 223)
+#393   trade: 34 at 99.86 (buy order 225, sell order 217)
+#394 order 226: buy 152 at 100.01
+#395   trade: 15 at 99.86 (buy order 226, sell order 217)
+#396 order 227: buy 137 at 99.69
+#397 order 228: sell 71 at 99.37
+#398   trade: 71 at 100.01 (buy order 226, sell order 228)
+#399 cancelled order 154: 18 shares
+#400 order 229: buy 69 at 99.65
+#401 order 230: sell 12 at 99.77
+#402   trade: 12 at 100.01 (buy order 226, sell order 230)
+#403 cancelled order 140: 179 shares
+#404 order 231: sell 4986 at 99.80
+#405   trade: 54 at 100.01 (buy order 226, sell order 231)
+#406 order 232: sell 120 at 99.82
+#407 order 233: sell 51 at 99.47
+#408   trade: 51 at 99.76 (buy order 123, sell order 233)
+#409 order 234: sell 96 at 99.92 immediate
+#410 cancelled order 234: 96 shares
+#411 order 235: buy 153 at 99.13 immediate
+#412 cancelled order 235: 153 shares
+#413 order 236: sell 8 at 99.26
+#414   trade: 8 at 99.76 (buy order 123, sell order 236)
+#415 order 237: sell 86 at 99.96
+#416 order 238: sell 166 at 100.36 immediate
+#417 cancelled order 238: 166 shares
+#418 order 239: sell 121 at 99.55
+#419   trade: 121 at 99.76 (buy order 123, sell order 239)
+#420 order 240: buy 79 at 99.18
+#421 order 241: sell 46 at 100.09
+#422 order 242: sell 186 at 99.18
+#423   trade: 186 at 99.76 (buy order 123, sell order 242)
+#424 order 243: sell 36 at 99.19
+#425   trade: 36 at 99.76 (buy order 123, sell order 243)
+#426 order 244: buy 93 at 99.47
+#427 order 245: sell 3152 at 99.05 immediate
+#428   trade: 2243 at 99.76 (buy order 123, sell order 245)
+#429   trade: 154 at 99.75 (buy order 148, sell order 245)
+#430   trade: 199 at 99.73 (buy order 198, sell order 245)
+#431   trade: 162 at 99.71 (buy order 62, sell order 245)
+#432   trade: 157 at 99.70 (buy order 117, sell order 245)
+#433   trade: 137 at 99.69 (buy order 227, sell order 245)
+#434   trade: 2 at 99.68 (buy order 93, sell order 245)
+#435   trade: 98 at 99.68 (buy order 175, sell order 245)
+#436 order 246: buy 175 at 99.46
+#437 order 247: buy 122 at 99.17
+#438 order 248: buy 90 at 99.20
+#439 order 249: buy 82 at 99.79
+#440 order 250: buy 126 at 99.11
+#441 order 251: sell 33 at 99.75
+#442   trade: 33 at 99.79 (buy order 249, sell order 251)
+#443 order 252: sell 121 at 100.35
+#444 order 253: buy 113 at 99.14 immediate
+#445 cancelled order 253: 113 shares
+#446 order 254: buy 97 at 98.97
+#447 order 255: buy 1496 at 99.37
+#448 order 256: sell 115 at 99.13
+#449   trade: 49 at 99.79 (buy order 249, sell order 256)
+#450   trade: 26 at 99.68 (buy order 175, sell order 256)
+#451   trade: 40 at 99.66 (buy order 203, sell order 256)
+#452 order 257: sell 44 at 100.22
+#453 order 258: sell 34 at 100.33
+#454 order 259: sell 114 at 99.25
+#455   trade: 108 at 99.66 (buy order 203, sell order 259)
+#456   trade: 6 at 99.65 (buy order 229, sell order 259)
+#457 order 260: buy 148 at 99.26
+#458 order 261: buy 115 at 99.46
+#459 order 262: buy 82 at 100.14
+#460   trade: 82 at 99.80 (buy order 262, sell order 231)
+#461 order 263: buy 160 at 98.94
+#462 order 264: buy 58 at 100.38
+#463   trade: 58 at 99.80 (buy order 264, sell order 231)
+#464 order 265: buy 137 at 100.34 immediate
+#465   trade: 137 at 99.80 (buy order 265, sell order 231)
+#466 order 266: buy 172 at 100.15
+#467   trade: 172 at 99.80 (buy order 266, sell order 231)
+#468 order 267: sell 50 at 99.71 immediate
+#469 cancelled order 267: 50 shares
+#470 order 268: sell 90 at 100.56
+#471 order 269: buy 109 at 99.25
+#472 order 270: sell 112 at 100.09
+#473 order 271: sell 116 at 99.06
+#474   trade: 63 at 99.65 (buy order 229, sell order 271)
+#475   trade: 53 at 99.63 (buy order 94, sell order 271)
+#476 order 272: buy 1387 at 99.77 immediate
+#477 cancelled order 272: 1387 shares
+#478 order 273: buy 99 at 98.70
+#479 order 274: buy 189 at 99.40
+#480 order 275: sell 97 at 100.50
+#481 order 276: sell 185 at 99.47
+#482   trade: 47 at 99.63 (buy order 94, sell order 276)
+#483   trade: 132 at 99.62 (buy order 145, sell order 276)
+#484   trade: 6 at 99.56 (buy order 99, sell order 276)
+#485 cancelled order 261: 115 shares
+#486 order 277: sell 13 at 99.59
+#487 order 278: buy 146 at 99.49
+#488 order 279: buy 116 at 99.23
+#489 order 280: sell 195 at 99.80
+#490 order 281: sell 180 at 99.69
+#491 order 282: buy 14 at 99.73
+#492   trade: 13 at 99.59 (buy order 282, sell order 277)
+#493   trade: 1 at 99.69 (buy order 282, sell order 281)
+#494 order 283: sell 88 at 99.41
+#495   trade: 16 at 99.56 (buy order 99, sell order 283)
+#496   trade: 72 at 99.53 (buy order 48, sell order 283)
+#497 order 284: buy 3705 at 98.62
+#498 cancelled order 232: 120 shares
+#499 order 285: sell 198 at 98.81
+#500   trade: 19 at 99.53 (buy order 48, sell order 285)
+#501   trade: 146 at 99.49 (buy order 278, sell order 285)
+#502   trade: 33 at 99.48 (buy order 137, sell order 285)
+#503 order 286: buy 137 at 99.49
+#504 order 287: sell 39 at 99.38
+#505   trade: 39 at 99.49 (buy order 286, sell order 287)
+#506 order 288: buy 60 at 99.34
+#507 order 289: buy 136 at 99.32
+#508 order 290: buy 119 at 99.53
+#509 order 291: sell 75 at 99.92
+#510 order 292: buy 27 at 100.01
+#511   trade: 27 at 99.69 (buy order 292, sell order 281)
+#512 cancelled order 241: 46 shares
+#513 order 293: sell 88 at 99.15
+#514   trade: 88 at 99.53 (buy order 290, sell order 293)
+#515 order 294: sell 100 at 99.87
+#516 order 295: buy 18 at 98.81
+#517 order 296: sell 4 at 99.44
+#518   trade: 4 at 99.53 (buy order 290, sell order 296)
+#519 order 297: buy 142 at 99.44
+#520 order 298: sell 171 at 100.57
+#521 order 299: sell 138 at 99.90
+#522 order 300: sell 130 at 99.46
+#523   trade: 27 at 99.53 (buy order 290, sell order 300)
+#524   trade: 98 at 99.49 (buy order 286, sell order 300)
+#525   trade: 5 at 99.48 (buy order 137, sell order 300)
+#526 order 301: buy 53 at 99.75
+#527   trade: 53 at 99.69 (buy order 301, sell order 281)
+#528 order 302: sell 150 at 99.95
+#529 order 303: buy 169 at 99.69 immediate
+#530   trade: 99 at 99.69 (buy order 303, sell order 281)
+#531 cancelled order 303: 70 shares
+#532 order 304: buy 24 at 99.19
+#533 order 305: buy 137 at 100.22
+#534   trade: 137 at 99.80 (buy order 305, sell order 231)
+#535 order 306: sell 69 at 99.76
+#536 order 307: sell 52 at 99.73
+#537 order 308: buy 124 at 100.02
+#538   trade: 52 at 99.73 (buy order 308, sell order 307)
+#539   trade: 69 at 99.76 (buy order 308, sell order 306)
+#540   trade: 3 at 99.80 (buy order 308, sell order 231)
+#541 order 309: sell 98 at 99.16
+#542   trade: 1 at 99.48 (buy order 137, sell order 309)
+#543   trade: 70 at 99.48 (buy order 206, sell order 309)
+#544   trade: 27 at 99.47 (buy order 244, sell order 309)
+#545 order 310: sell 64 at 99.82
+#546 order 311: sell 40 at 99.47
+#547   trade: 40 at 99.47 (buy order 244, sell order 311)
+#548 cancelled order 297: 142 shares
+#549 cancelled order 250: 126 shares
+#550 order 312: buy 52 at 100.20
+#551   trade: 52 at 99.80 (buy order 312, sell order 231)
+#552 order 313: sell 88 at 100.59
+#553 order 314: sell 79 at 99.17
+#554   trade: 26 at 99.47 (buy order 244, sell order 314)
+#555   trade: 53 at 99.46 (buy order 246, sell order 314)
+#556 order 315: sell 178 at 100.22
+#557 order 316: sell 111 at 99.62
+#558 order 317: buy 193 at 100.01
+#559   trade: 111 at 99.62 (buy order 317, sell order 316)
+#560   trade: 82 at 99.80 (buy order 317, sell order 231)
+#561 order 318: buy 193 at 98.57
+#562 order 319: sell 89 at 100.19 immediate
+#563 cancelled order 319: 89 shares
+#564 order 320: sell 123 at 99.41
+#565   trade: 122 at 99.46 (buy order 246, sell order 320)
+#566   trade: 1 at 99.42 (buy order 156, sell order 320)
+#567 order 321: buy 71 at 99.69
+#568 order 322: buy 135 at 98.86 immediate
+#569 cancelled order 322: 135 shares
+#570 order 323: sell 78 at 99.80
+#571 order 324: sell 23 at 99.41
+#572   trade: 23 at 99.69 (buy order 321, sell order 324)
+#573 order 325: buy 162 at 99.00
+#574 order 326: sell 23 at 99.19
+#575   trade: 23 at 99.69 (buy order 321, sell order 326)
+#576 order 327: buy 178 at 99.44
+#577 order 328: sell 104 at 100.10
+#578 order 329: buy 157 at 99.20
+#579 line 369 rejected: expected BUY or SELL, then shares, price, type
+#580 order 330: sell 68 at 99.87
+#581 order 331: sell 101 at 99.86
+#582 order 332: sell 168 at 100.33
+#583 order 333: buy 148 at 99.66
+#584 order 334: sell 34 at 99.01
+#585   trade: 25 at 99.69 (buy order 321, sell order 334)
+#586   trade: 9 at 99.66 (buy order 333, sell order 334)
+#587 order 335: sell 74 at 99.69
+#588 order 336: sell 32 at 100.48
+#589 order 337: buy 34 at 99.16
+#590 cancelled order 295: 18 shares
+#591 order 338: sell 187 at 99.41
+#592   trade: 139 at 99.66 (buy order 333, sell order 338)
+#593   trade: 48 at 99.44 (buy order 327, sell order 338)
+#594 order 339: sell 2385 at 99.86
+#595 order 340: buy 101 at 99.43
+#596 order 341: sell 200 at 99.47
+#597 order 342: sell 198 at 99.85
+#598 order 343: sell 114 at 99.22 immediate
+#599   trade: 114 at 99.44 (buy order 327, sell order 343)
+#600 order 344: sell 36 at 98.89
+#601   trade: 16 at 99.44 (buy order 327, sell order 344)
+#602   trade: 20 at 99.43 (buy order 340, sell order 344)
+#603 order 345: sell 115 at 100.16
+#604 order 346: sell 45 at 99.95
+#605 order 347: sell 199 at 99.27 immediate
+#606   trade: 81 at 99.43 (buy order 340, sell order 347)
+#607   trade: 19 at 99.42 (buy order 156, sell order 347)
+#608   trade: 99 at 99.40 (buy order 274, sell order 347)
+#609 cancelled order 336: 32 shares
+#610 order 348: sell 16 at 99.39
+#611   trade: 16 at 99.40 (buy order 274, sell order 348)
+#612 cancelled order 339: 2385 shares
+#613 order 349: buy 15 at 99.33
+#614 order 350: buy 42 at 99.27
+#615 order 351: sell 180 at 99.63
+#616 order 352: buy 169 at 100.22
+#617   trade: 169 at 99.47 (buy order 352, sell order 341)
+#618 order 353: sell 156 at 98.82 immediate
+#619   trade: 74 at 99.40 (buy order 274, sell order 353)
+#620   trade: 82 at 99.39 (buy order 172, sell order 353)
+#621 order 354: sell 196 at 100.47
+#622 cancelled order 263: 160 shares
+#623 line 399 rejected: no such order is waiting
+#624 market closed
+still waiting:
+  order 341: sell 31 at 99.47
+  order 351: sell 180 at 99.63
+  order 335: sell 74 at 99.69
+  order 231: sell 4209 at 99.80
+  order 280: sell 195 at 99.80
+  order 323: sell 78 at 99.80
+  order 310: sell 64 at 99.82
+  order 342: sell 198 at 99.85
+  order 331: sell 101 at 99.86
+  order 294: sell 100 at 99.87
+  order 330: sell 68 at 99.87
+  order 299: sell 138 at 99.90
+  order 291: sell 75 at 99.92
+  order 302: sell 150 at 99.95
+  order 346: sell 45 at 99.95
+  order 237: sell 86 at 99.96
+  order 212: sell 3357 at 100.04
+  order 204: sell 73 at 100.07
+  order 270: sell 112 at 100.09
+  order 328: sell 104 at 100.10
+  order 114: sell 748 at 100.16
+  order 345: sell 115 at 100.16
+  order 170: sell 18 at 100.19
+  order 52: sell 3 at 100.21
+  order 92: sell 95 at 100.21
+  order 257: sell 44 at 100.22
+  order 315: sell 178 at 100.22
+  order 3: sell 84 at 100.23
+  order 32: sell 179 at 100.23
+  order 22: sell 52 at 100.25
+  order 45: sell 76 at 100.25
+  order 196: sell 9 at 100.25
+  order 224: sell 2 at 100.26
+  order 70: sell 142 at 100.30
+  order 205: sell 113 at 100.30
+  order 4: sell 110 at 100.32
+  order 258: sell 34 at 100.33
+  order 332: sell 168 at 100.33
+  order 213: sell 1924 at 100.34
+  order 91: sell 154 at 100.35
+  order 252: sell 121 at 100.35
+  order 161: sell 123 at 100.41
+  order 5: sell 161 at 100.46
+  order 354: sell 196 at 100.47
+  order 275: sell 97 at 100.50
+  order 74: sell 121 at 100.51
+  order 173: sell 13 at 100.51
+  order 210: sell 54 at 100.56
+  order 268: sell 90 at 100.56
+  order 298: sell 171 at 100.57
+  order 313: sell 88 at 100.59
+  order 143: sell 42 at 100.64
+  order 59: sell 163 at 100.67
+  order 133: sell 78 at 100.67
+  order 200: sell 175 at 100.68
+  order 15: sell 114 at 100.72
+  order 105: sell 98 at 100.72
+  order 193: sell 164 at 100.73
+  order 10: sell 91 at 100.74
+  order 126: sell 3510 at 100.76
+  order 72: sell 64 at 100.77
+  order 160: sell 41 at 100.77
+  order 104: sell 42 at 100.81
+  order 57: sell 114 at 100.83
+  order 141: sell 10 at 101.03
+  order 121: sell 179 at 101.05
+  order 172: buy 58 at 99.39
+  order 8: buy 117 at 99.37
+  order 255: buy 1496 at 99.37
+  order 288: buy 60 at 99.34
+  order 349: buy 15 at 99.33
+  order 289: buy 136 at 99.32
+  order 350: buy 42 at 99.27
+  order 260: buy 148 at 99.26
+  order 269: buy 109 at 99.25
+  order 279: buy 116 at 99.23
+  order 166: buy 28 at 99.22
+  order 248: buy 90 at 99.20
+  order 329: buy 157 at 99.20
+  order 304: buy 24 at 99.19
+  order 240: buy 79 at 99.18
+  order 247: buy 122 at 99.17
+  order 337: buy 34 at 99.16
+  order 79: buy 146 at 99.14
+  order 325: buy 162 at 99.00
+  order 254: buy 97 at 98.97
+  order 23: buy 193 at 98.95
+  order 222: buy 120 at 98.91
+  order 273: buy 99 at 98.70
+  order 284: buy 3705 at 98.62
+  order 318: buy 193 at 98.57

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>stockExchange</title>
+</head>
+<body>
+<header>
+  <h1>stockExchange</h1>
+  <span id="session" class="closed">Closed</span>
+  <p id="price"><b id="last">–</b> <span id="change"></span></p>
+  <dl>
+    <div><dt>Shares traded</dt><dd id="volume">0</dd></div>
+    <div><dt>Trades</dt><dd id="count">0</dd></div>
+    <div><dt>Waiting</dt><dd id="resting">0</dd></div>
+  </dl>
+</header>
+
+<div class="modes" role="group" aria-label="What to show">
+  <button id="to-live" type="button" aria-pressed="true">Live</button>
+  <button id="to-replay" type="button" aria-pressed="false">Replay</button>
+</div>
+
+<section class="controls" aria-label="Live" data-mode="live">
+  <form id="order" class="row">
+    <label>Shares <input id="shares" class="field" inputmode="numeric" autocomplete="off" value="100"></label>
+    <label>Price limit <input id="limit" class="field" inputmode="decimal" autocomplete="off" value="100.00"></label>
+    <label class="check"><input id="now" type="checkbox"> Trade now or cancel</label>
+    <button class="buy" type="submit" value="BUY">Buy</button>
+    <button class="sell" type="submit" value="SELL">Sell</button>
+  </form>
+  <div class="row">
+    <button id="traders" type="button">Start random traders</button>
+    <label class="speed">Orders
+      <select id="rate">
+        <option value="4">4 a second</option>
+        <option value="40" selected>40 a second</option>
+        <option value="1000">1,000 a second</option>
+        <option value="20000">20,000 a second</option>
+      </select>
+    </label>
+    <button id="gate" type="button">Close market</button>
+    <button id="fresh" type="button">New day</button>
+  </div>
+</section>
+
+<section class="controls" aria-label="Replay" data-mode="replay" hidden>
+  <div class="row">
+    <button id="play" class="main" type="button">Play</button>
+    <button id="back" type="button" aria-label="One result back">‹</button>
+    <button id="next" type="button" aria-label="One result on">›</button>
+    <label class="speed">Speed
+      <select id="speed">
+        <option value="2">2 a second</option>
+        <option value="10" selected>10 a second</option>
+        <option value="60">60 a second</option>
+        <option value="1000">1000 a second</option>
+      </select>
+    </label>
+    <button id="load" type="button">Load a run</button>
+  </div>
+  <div class="row">
+    <input id="at" type="range" min="0" max="0" value="0" aria-label="Place in the run">
+    <output id="place">0 of 0</output>
+  </div>
+</section>
+
+<p id="note" role="status" hidden></p>
+
+<main>
+  <section class="mine" aria-label="Your orders" data-mode="live">
+    <h2>Your orders</h2>
+    <ul id="mine"></ul>
+  </section>
+  <section class="book" aria-label="Order book">
+    <h2>Order book</h2>
+    <div class="sides">
+      <table id="buys"><caption>Buyers</caption><thead><tr><th>Shares</th><th>Price</th></tr></thead><tbody></tbody></table>
+      <table id="sells"><caption>Sellers</caption><thead><tr><th>Price</th><th>Shares</th></tr></thead><tbody></tbody></table>
+    </div>
+    <p id="spread"></p>
+  </section>
+  <section class="chart" aria-label="Price of each trade">
+    <h2>Price of each trade</h2>
+    <svg id="chart" role="img" aria-label="No trades yet"></svg>
+  </section>
+  <section class="trades" aria-label="Trades">
+    <h2>Trades</h2>
+    <table id="trades"><thead><tr><th>Price</th><th>Shares</th><th>Buyer</th><th>Seller</th></tr></thead><tbody></tbody></table>
+  </section>
+  <section class="results" aria-label="What the engine printed">
+    <h2>What the engine printed</h2>
+    <ol id="results"></ol>
+  </section>
+</main>
+
+<dialog id="loader">
+  <form method="dialog">
+    <h2>Load a run</h2>
+    <p>Run <code>src/main.c</code> with a file of commands, copy what it prints, and paste it here.</p>
+    <textarea id="pasted" rows="9" spellcheck="false" aria-label="What the engine printed" placeholder="#1 order 1: sell 150 at 10.00"></textarea>
+    <p id="wrong" role="alert"></p>
+    <div class="row">
+      <button id="use" class="main" type="submit" value="use">Replay it</button>
+      <button id="example" type="submit" value="example" formnovalidate>Use the example</button>
+      <button type="submit" value="cancel" formnovalidate>Cancel</button>
+    </div>
+  </form>
+</dialog>
+<script type="module" src="/web/main.ts"></script>
+</body>
+</html>

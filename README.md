@@ -126,6 +126,23 @@ the saved commands, then carries on from the next line of the input.
 - Changing the matching rules changes what an old log rebuilds, so finish with
   a log before upgrading.
 
+## Trading screen
+
+`index.html` is a web page with the order book, the trades and the prices. Open
+this project in [GoCoder](https://test.gocoder.io/app/), open `index.html` and
+click Run.
+
+- **Live** trades on the C engine in `src/`, compiled to WebAssembly: place and
+  cancel orders, open and close the market, and start random traders.
+  `web/engine.c` includes `src/main.c` as it is, and gives it commands from the
+  page in place of a file. There is no log, so a new day starts empty.
+- **Replay** plays back what a run of the engine printed, step by step.
+
+`web/market.ts` rebuilds the book from the results alone. Its tests check that
+it ends with the same waiting orders as the engine, for every file in `tests/`.
+The page needs a GoCoder that can compile C for a page, with an import such as
+`./engine.c?wasm`.
+
 ## Performance
 
 The exchange uses one thread. The commands are random ones from `tools/gen.c`:
