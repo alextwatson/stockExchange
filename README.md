@@ -138,6 +138,26 @@ click Run.
   page in place of a file. There is no log, so a new day starts empty.
 - **Replay** plays back what a run of the engine printed, step by step.
 
+- **Market feed** shows Bitcoin on [Bitstamp](https://www.bitstamp.net/), a real
+  exchange, live, and checks the engine with it.
+
+### Checked against a real exchange
+
+Bitstamp sends every order and every trade, free and without a key. The Market
+feed tab begins with the whole order book, then gives the C engine each new
+order and each cancellation. The engine matches them itself, and its trades are
+compared with those that the exchange reports: the same buyer, seller, price and
+amount. The tab counts how many agree, and lists each one that doesn't.
+
+- Bitstamp has kinds of orders that the engine doesn't. A post-only order goes
+  away if it would trade at once, and a fill-or-kill order goes away if it can't
+  trade in full. `web/feed.ts` applies both rules, with what waits in the engine.
+- Amounts are in 0.00000001 bitcoin. An order of more than 10 bitcoin goes to the
+  engine in parts, as that is the most it takes at once.
+- If the connection breaks, or a trade differs, it begins again with the whole
+  book. The count goes on, and trades of the last moments that were not compared
+  yet are counted apart.
+
 `web/market.ts` rebuilds the book from the results alone. Its tests check that
 it ends with the same waiting orders as the engine, for every file in `tests/`.
 The page needs a GoCoder that can compile C for a page, with an import such as

@@ -40,6 +40,32 @@ EXPORT("start") void page_start()
 	started = 1;
 }
 
+/* the price of the first order waiting on a side, BUY or SELL, or 0 if none */
+EXPORT("best") long page_best(side)
+int side;
+{
+	return book.head[side] == NULL ? 0 : book.head[side]->price;
+}
+
+/*
+ * Would an order for qty shares at this price trade in full? The other side has
+ * its first to trade first, so the shares it can have come before all others.
+ */
+EXPORT("fills") int page_fills(side, price, qty)
+int side;
+long price;
+double qty;
+{
+	struct order *o;
+
+	for (o = book.head[!side]; o != NULL && qty > 0; o = o->next) {
+		if (side == BUY ? o->price > price : o->price < price)
+			break;
+		qty -= (double)o->qty;
+	}
+	return qty <= 0;
+}
+
 /*
  * Run the lines in the first size bytes of the room, and send their results.
  * Returns 0 if out of memory, and then the exchange must start again.

@@ -3,8 +3,9 @@
 import './style.css'
 import sample from './sample.txt?raw'
 import { Engine } from './engine'
+import { Connection, Mirror, newScore, UNITS, type State } from './feed'
 import { dollars, Market, readLine, type Result } from './market'
-import { draw, drawMine, el, type Line } from './screen'
+import { draw, drawMine, drawScore, el, type Line, type Unit } from './screen'
 
 interface Step extends Line { result: Result }
 
@@ -244,23 +245,104 @@ el('mine').onclick = event => {
   if (id) live.cancel(Number(id))
 }
 
-// ---- Both ----
+// ---- Market feed ----
 
-let mode: 'live' | 'replay' = 'live'
+const BITCOIN: Unit = { name: 'Bitcoin', amount: n => (n / UNITS).toFixed(n > 0 && n < 10000 ? 8 : 4) }
+const STATES: Record<State, string> = { connecting: 'Connecting …', live: 'Connected', waiting: 'Not connected', off: 'Disconnected' }
 
-function change(to: 'live' | 'replay') {
+const feed = {
+  engine: null as Engine | null,
+  mirror: null as Mirror | null,
+  market: new Market(),
+  lines: [] as Line[],
+  score: newScore(),
+  state: 'off' as State,
+  why: '',
+  begun: 0,
+
+  link: new Connection({
+    // also in a tab that is not in front, where the browser draws no frames
+    state(state, why) {
+      if (state !== 'live') {
+        feed.mirror?.end()
+        feed.mirror = null
+      }
+      feed.state = state
+      feed.why = why ? ': ' + why + '. Trying again …' : ''
+      if (mode === 'feed') feed.show()
+    },
+    begin(book) {
+      feed.engine!.restart()
+      feed.market = new Market()
+      feed.begun = Date.now()
+      feed.mirror = new Mirror(feed.engine!, feed.score, text => {
+        const steps = stepsOf(text)
+        steps.forEach(step => feed.market.apply(step.result))
+        feed.lines = feed.lines.concat(steps.slice(-60)).slice(-60)
+      })
+      feed.mirror.begin(book)
+    },
+    event(event, data) {
+      try {
+        const before = feed.score.differ
+        feed.mirror!.take(event, data)
+        // After a difference the two books are no longer the same, so begin again with that of the exchange.
+        if (feed.score.differ > before && Date.now() - feed.begun > 10000) feed.link.open()
+      } catch (problem) {
+        feed.link.close()
+        note('The engine stopped: ' + (problem as Error).message + '.')
+      }
+    },
+  }),
+
+  show() {
+    draw(this.market, this.lines, BITCOIN)
+    drawScore(this.score, STATES[this.state] + this.why)
+    el('plug').textContent = this.state === 'off' ? 'Connect' : 'Disconnect'
+  },
+
+  async start() {
+    this.score = newScore()
+    this.lines = []
+    try {
+      this.engine ??= await Engine.load()
+    } catch (problem) {
+      note('The engine did not start: ' + (problem as Error).message)
+      return
+    }
+    if (mode !== 'feed') return
+    note('')
+    this.link.open()
+    every(() => 0, () => {
+      if (mode !== 'feed') return false
+      this.show()
+      return true
+    })
+  },
+}
+el('plug').onclick = () => { if (feed.state === 'off') void feed.start(); else feed.link.close() }
+
+// ---- All ----
+
+type Mode = 'live' | 'replay' | 'feed'
+let mode: Mode = 'live'
+const shown = () => ({ live, replay, feed })[mode]
+
+function change(to: Mode) {
+  if (mode === 'feed') feed.link.close()
   mode = to
   live.trading = false
   replay.playing = false
   note('')
-  for (const name of ['live', 'replay'] as const) el('to-' + name).setAttribute('aria-pressed', String(name === to))
+  for (const name of ['live', 'replay', 'feed'] as const) el('to-' + name).setAttribute('aria-pressed', String(name === to))
   document.querySelectorAll<HTMLElement>('[data-mode]').forEach(part => { part.hidden = part.dataset.mode !== to })
-  if (to === 'live') live.show()
-  else replay.show()
+  shown().show()
+  if (to === 'feed') void feed.start()
 }
 el('to-live').onclick = () => change('live')
 el('to-replay').onclick = () => change('replay')
-new ResizeObserver(() => (mode === 'live' ? live : replay).show()).observe(el('chart').parentElement!)
+el('to-feed').onclick = () => { if (mode !== 'feed') change('feed') }
+new ResizeObserver(() => shown().show()).observe(el('chart').parentElement!)
 
 replay.load(sample)
 change('live')
