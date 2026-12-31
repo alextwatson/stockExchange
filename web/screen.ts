@@ -116,14 +116,21 @@ function drawDifference(difference: Difference): HTMLElement {
   const make = <K extends keyof HTMLElementTagNameMap>(tag: K, textContent: string) => Object.assign(document.createElement(tag), { textContent })
   const item = document.createElement('li')
   const details = document.createElement('details')
-  const story = make('pre', difference.history)
-  const button = Object.assign(make('button', 'Copy'), { type: 'button' })
-  button.onclick = () => {
-    // not navigator.clipboard, which a page in a frame may not use; the text stays selected, to copy it by hand
-    getSelection()?.selectAllChildren(story)
-    button.textContent = document.execCommand('copy') ? 'Copied' : 'Selected: copy it with the keyboard'
+  const copier = (label: string, text: string) => {
+    const button = Object.assign(make('button', label), { type: 'button' })
+    button.onclick = () => {
+      // not navigator.clipboard, which a page in a frame may not use
+      const area = Object.assign(document.createElement('textarea'), { value: text, readOnly: true, rows: 9 })
+      button.after(area)
+      area.select()
+      const copied = document.execCommand('copy')
+      button.textContent = copied ? 'Copied' : 'Copy it from here'
+      if (copied) { area.remove(); button.focus() } else button.disabled = true
+    }
+    return button
   }
-  details.append(make('summary', difference.text), story, button)
+  details.append(make('summary', difference.text), make('pre', difference.history), copier('Copy', difference.history))
+  if (difference.test) details.append(copier('Copy as a test', difference.test))
   item.append(details)
   return item
 }

@@ -149,7 +149,10 @@ order and each cancellation. The engine matches them itself, and its trades are
 compared with those that the exchange reports: the same buyer, seller, price and
 amount. The tab counts how many agree, and lists each one that doesn't. A click
 on it opens all that Bitstamp said about the two orders, what the engine did with
-them, and what that shows, if anything. The same text goes to the console.
+them, and what that shows, if anything. The page also gives those two orders, and
+those that they traded with, to a second engine with an empty book. If the trade
+differs there too, the cause is in what those few messages say, or leave out.
+**Copy as a test** gives them as a test for `web/feed.test.ts`. All of it goes to the console too.
 
 - Bitstamp has kinds of orders that the engine doesn't. A post-only order goes
   away if it would trade at once, and a fill-or-kill order goes away if it can't
