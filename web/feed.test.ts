@@ -402,6 +402,17 @@ describe('the replay of a trade that differs', () => {
     expect(run(test.replace('      ],\n    }, new', '        ["trade",' + JSON.stringify(trade) + '],\n      ],\n    }, new'))).toBe('')
   })
 
+  it('has all that differ, and the line of orders at the price of each', () => {
+    const t = begin(book, () => new Small())
+    t.create(1500, '15', 'buy', '0.25000000', '99.00')
+    for (let i = 0; i < 25; i++) t.create(2000 + i, String(100 + i), 'sell', '0.01000000', '99.00', 4) // Bitstamp leaves all of these out
+    t.later(9e9)
+    expect([t.score.differ, t.score.differences.length]).toEqual([25, 25])
+    const line = (n: number) => { const all = t.score.differences[n].history.split('\n'); return all.slice(all.findIndex(text => text.startsWith('In the engine at'))) }
+    expect(line(24)).toEqual(['In the engine at 99.00 just before the trade, the first in line first', '  buy   2.00000000  order 11', '  buy   1.00000000  order 12', '  buy   0.25000000  order 15', '  sell  0.01000000  order 100', 'Times are in UTC.'])
+    expect(line(0)[1]).toBe('  buy   1.76000000  order 11')
+  })
+
   it('has the orders that waited from the start, and those that the two traded with', () => {
     const t = begin(book, () => new Small())
     t.create(3000, '20', 'buy', '0.80000000', '102.00', 4) // 0.5 from 13, and 0.3 from 14, which Bitstamp leaves out
@@ -498,7 +509,7 @@ describe('the replay of a trade that differs', () => {
         else t.trade(at + 1, Number(m[3]), Number(m[4]), (Number(m[1]) / 1e8).toFixed(8), m[2])
         n++
       }
-      // each is looked at as it comes, as only the latest 20 are kept
+      // each is looked at as it comes, while it is the latest
       if (t.score.differences.length > 0) expect(t.score.differences[0].history.split('\n')[2]).toContain(AGAIN)
     }
     t.later(at + 9e9)

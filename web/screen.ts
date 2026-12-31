@@ -1,5 +1,6 @@
 // screen.ts - draws a market: the book, the trades, the prices and what the engine printed.
 
+import { FILE, type ErrorLog } from './errors'
 import type { Difference, Score } from './feed'
 import { dollars, type Level, type Market, type Order, type Side } from './market'
 
@@ -135,17 +136,28 @@ function drawDifference(difference: Difference): HTMLElement {
   return item
 }
 
-let drawn: Difference[] = []
+const drawn = new Map<Difference, HTMLElement>()
 
-/** Adds the new ones. Those that are there stay as they are, open or not. */
+/** Draws those of the list, the latest first. The ones that are there stay as they are, open or not. */
 function drawDifferences(now: Difference[]) {
-  if (now.length === drawn.length && now[0] === drawn[0]) return
-  const list = el('differences')
-  const fresh = drawn.length > 0 && now.includes(drawn[0]) ? now.indexOf(drawn[0]) : now.length
-  if (fresh === now.length) list.replaceChildren()
-  list.prepend(...now.slice(0, fresh).map(drawDifference))
-  while (list.children.length > now.length) list.lastElementChild!.remove()
-  drawn = now.slice()
+  const still = new Set(now)
+  for (const [difference, item] of drawn) if (!still.has(difference)) { item.remove(); drawn.delete(difference) }
+  const fresh = now.filter(difference => !drawn.has(difference))
+  fresh.forEach(difference => drawn.set(difference, drawDifference(difference)))
+  el('differences').prepend(...fresh.map(difference => drawn.get(difference)!))
+}
+
+/** Draws what is in the error log, and all that is not yet: that stays on the page until it is. */
+export function drawLog({ saved, waiting, latest, why, loose }: ErrorLog) {
+  const all = saved + waiting.length
+  const line = el('logged')
+  line.hidden = all === 0
+  line.className = why ? 'unsaved' : ''
+  line.textContent = count(all) + (all === 1 ? ' trade differs' : ' trades differ') + ' since this page opened. ' +
+    (waiting.length === 0 ? (all === 1 ? 'It is' : 'All are') + ' in ' + FILE + '. The latest:'
+      : count(saved) + ' in ' + FILE + ', ' + count(waiting.length) + ' not saved yet' + (why ? ': ' + why + '. Trying again.' : '.') +
+        (loose > 0 ? ' ' + count(loose) + ' would be lost if this page closed now.' : ''))
+  drawDifferences(waiting.length > 0 ? waiting.slice().reverse() : latest ? [latest] : [])
 }
 
 /** Draws how well the engine agrees with the exchange. */
@@ -155,7 +167,6 @@ export function drawScore(score: Score, state: string) {
   el('score').className = score.differ > 0 ? 'differ' : ''
   el('given').textContent = count(score.orders) + ' orders given to the engine' + (score.moved > 0 ? ' · ' + count(score.moved) + ' trades in another order' : '') + (score.open > 0 ? ' · ' + count(score.open) + ' trades not compared' : '')
   el('state').textContent = state
-  drawDifferences(score.differences)
 }
 
 /** Draws it all. lines are what the engine printed, the last one last. */

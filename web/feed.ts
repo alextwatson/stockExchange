@@ -38,7 +38,7 @@ export interface Score {
   moved: number // of those that agree, how many came in another order
   open: number // trades that nobody compared, as the connection ended too soon after them
   orders: number
-  differences: Difference[] // the latest first
+  differences: Difference[] // the latest first, all of them: the page takes them out as they go to the error log
 }
 
 /** A trade that only one side made, with all that the page heard of its two orders. */
@@ -65,7 +65,6 @@ interface Story {
 }
 
 const WHATS = new Map<string, What>([['order_created', 'came'], ['order_changed', 'changed'], ['order_deleted', 'went away']])
-const MOST_SHOWN = 20 // of the differences
 const KEEP = 1e7 // microseconds that the notes of an order stay after the last one: longer than LATE
 const MOST_NOTES = 40 // of one order, but for those of the last KEEP
 
@@ -73,7 +72,8 @@ const MOST_NOTES = 40 // of one order, but for those of the last KEEP
 const oldest = (notes: Note[]) => notes.findIndex((n, i) => (n.what !== 'came' && n.what !== 'not given') || notes.findIndex(m => m.by === n.by && m.what === n.what) < i)
 export const newScore = (): Score => ({ agree: 0, differ: 0, moved: 0, open: 0, orders: 0, differences: [] })
 
-interface Trade { key: string; at: number; buy: string; sell: string; price: number; qty: number }
+// line is what waited in the engine at its price then
+interface Trade { key: string; at: number; buy: string; sell: string; price: number; qty: number; line: string[] }
 
 const amount = (qty: number) => (qty / UNITS).toFixed(8)
 const units = (amount: string) => Math.round(Number(amount) * UNITS)
@@ -268,7 +268,18 @@ export class Mirror {
     const to = by === 'engine' ? this.ours : this.theirs
     const last = to[to.length - 1]
     if (last && last.at === at && last.buy === buy && last.sell === sell && last.price === price) last.qty += qty
-    else to.push({ key: '', at, buy, sell, price, qty })
+    else to.push({ key: '', at, buy, sell, price, qty, line: this.spare ? this.lineAt(price) : [] })
+  }
+
+  /** The orders that wait in the engine at a price, the first in line first. The ids of the engine count up. */
+  private lineAt(price: number): string[] {
+    const line: string[] = []
+    for (const [id, qty] of this.left) {
+      const owner = this.owner.get(id)!
+      const story = this.notes.get(owner)
+      if (story?.price === price) line.push('  ' + story.side.padEnd(4) + '  ' + amount(qty) + '  order ' + owner)
+    }
+    return line
   }
 
   /** Ends it. Trades that only one side made so far count as not compared: the other side may have been about to. */
@@ -311,10 +322,9 @@ export class Mirror {
       const text = (by === 'engine' ? 'Only in the engine: ' : 'Only at Bitstamp: ') + amount(t.qty) + ' at ' + dollars(t.price) + ', buy order ' + t.buy + ', sell order ' + t.sell
       const why = by === 'engine' ? this.whyNotThere(t) : this.whyNotHere(t)
       const found = this.spare && this.replayed(t, text, this.spare)
-      const history = [text, why, ...found ? [found.again] : [], ...this.story('Buy', t.buy), ...this.story('Sell', t.sell), 'Times are in UTC.'].join('\n')
+      const history = [text, why, ...found ? [found.again] : [], ...this.story('Buy', t.buy), ...this.story('Sell', t.sell),
+        ...found ? ['In the engine at ' + dollars(t.price) + ' just before ' + (by === 'engine' ? 'the trade' : 'the page heard of the trade') + ', the first in line first', ...t.line.length > 0 ? t.line : ['  nothing']] : [], 'Times are in UTC.'].join('\n')
       this.score.differences.unshift({ text, why, history, test: found?.test ?? '' })
-      // a replay, which has no spare engine, looks for one of them and needs all
-      if (this.spare) this.score.differences.length = Math.min(this.score.differences.length, MOST_SHOWN)
     }
   }
 

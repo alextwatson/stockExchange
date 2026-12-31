@@ -54,6 +54,8 @@ button.sell { background: var(--sell); border-color: var(--sell); }
 .score b { font: 600 22px var(--numbers); letter-spacing: -.02em; }
 #score.differ { color: var(--sell); }
 #plug { margin-left: auto; }
+#logged { max-width: none; font-family: var(--numbers); font-size: 12px; }
+#logged.unsaved { color: var(--sell); font-weight: 600; }
 #differences { margin: 0; padding: 0; list-style: none; max-height: 96px; overflow-y: auto; font: 12px/1.6 var(--numbers); color: var(--sell); }
 #differences:empty { display: none; }
 #differences:has([open]) { max-height: 420px; }

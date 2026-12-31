@@ -147,12 +147,29 @@ Bitstamp sends every order and every trade, free and without a key. The Market
 feed tab begins with the whole order book, then gives the engine each new
 order and each cancellation. The engine matches them itself, and its trades are
 compared with those that the exchange reports: the same buyer, seller, price and
-amount. The tab counts how many agree, and lists each one that doesn't. A click
-on it opens all that Bitstamp said about the two orders, what the engine did with
+amount. The tab counts how many agree. Each one that doesn't goes into the error
+log, and the tab shows the latest. A click on it opens all that Bitstamp said about the two orders, what the engine did with
 them, and what that shows, if anything. The page also gives those two orders, and
 those that they traded with, to a second engine with an empty book. If the trade
 differs there too, the cause is in what those few messages say, or leave out.
 **Copy as a test** gives them as a test for `web/feed.test.ts`. All of it goes to the console too.
+
+### Error log
+
+`errors.log`, in the folder of the project, has every trade that differed: when it
+was found, all that its tab shows, the orders that waited in the engine at that
+price, the first in line first, and the test. Git leaves the file out.
+
+A page cannot write files, so it sends each entry to its server, as `POST
+/errors`, and `functions/errors.ts` adds it to the end of the file. A trade that
+differs stays on the page, in red, until the server says that it is in the file.
+Until then it is also kept in the browser's storage, so that it is still there
+when the page opens again. If the storage is full, the page says how many entries
+would be lost if it closed. An entry that was sent twice, as when the server
+stopped before it answered, has the same id after its time.
+
+Nothing is ever taken out of the file, and it has no largest size. To empty it,
+delete it: the next entry makes a new one.
 
 - Bitstamp has kinds of orders that the engine doesn't. A post-only order goes
   away if it would trade at once, and a fill-or-kill order goes away if it can't
