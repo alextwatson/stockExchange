@@ -147,7 +147,9 @@ Bitstamp sends every order and every trade, free and without a key. The Market
 feed tab begins with the whole order book, then gives the engine each new
 order and each cancellation. The engine matches them itself, and its trades are
 compared with those that the exchange reports: the same buyer, seller, price and
-amount. The tab counts how many agree, and lists each one that doesn't.
+amount. The tab counts how many agree, and lists each one that doesn't. A click
+on it opens all that Bitstamp said about the two orders, what the engine did with
+them, and what that shows, if anything. The same text goes to the console.
 
 - Bitstamp has kinds of orders that the engine doesn't. A post-only order goes
   away if it would trade at once, and a fill-or-kill order goes away if it can't

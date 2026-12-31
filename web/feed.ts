@@ -35,12 +35,33 @@ export interface Score {
   moved: number // of those that agree, how many came in another order
   open: number // trades that nobody compared, as the connection ended too soon after them
   orders: number
-  differences: string[] // the latest first
+  differences: Difference[] // the latest first
 }
+
+/** A trade that only one side made, with all that the page heard of its two orders. */
+export interface Difference {
+  text: string
+  why: string // what the messages say about it
+  history: string // all of it, to read or to copy
+}
+
+type By = 'Bitstamp' | 'engine'
+type What = 'came' | 'changed' | 'went away' | 'trade' | 'cancelled' | 'not given'
+interface Note { at: number; by: By; what: What; text: string; qty: number; other: string } // qty is what traded, and other with whom
+
+interface Story { notes: Note[]; out: number } // out is how many notes were left out
+
+const WHATS = new Map<string, What>([['order_created', 'came'], ['order_changed', 'changed'], ['order_deleted', 'went away']])
+const KEEP = 1e7 // microseconds that the notes of an order stay after the last one: longer than LATE
+const MOST_NOTES = 40 // of one order, but for those of the last KEEP
+
+/** The oldest note that may be left out: not the first that says how the order came to a side, or that it did not. */
+const oldest = (notes: Note[]) => notes.findIndex((n, i) => (n.what !== 'came' && n.what !== 'not given') || notes.findIndex(m => m.by === n.by && m.what === n.what) < i)
 export const newScore = (): Score => ({ agree: 0, differ: 0, moved: 0, open: 0, orders: 0, differences: [] })
 
 interface Trade { key: string; at: number; buy: string; sell: string; price: number; qty: number }
 
+const amount = (qty: number) => (qty / UNITS).toFixed(8)
 const units = (amount: string) => Math.round(Number(amount) * UNITS)
 const cents = (price: string) => Math.round(Number(price) * 100)
 
@@ -50,6 +71,8 @@ export class Mirror {
   private readonly parts = new Map<string, number[]>() // and back: an order can be more than one in the engine
   private readonly theirs: Trade[] = []
   private readonly ours: Trade[] = []
+  private readonly notes = new Map<string, Story>() // of an order at the exchange: what happened to it
+  private swept = 0
   private from = Infinity
 
   constructor(private readonly engine: Matcher, readonly score: Score, private readonly printed: (text: string) => void) {}
@@ -62,9 +85,11 @@ export class Mirror {
     rows.sort((a, b) => a.row[2].length - b.row[2].length || (a.row[2] < b.row[2] ? -1 : 1))
     const all = { text: 'OPEN\n', owners: [] as string[] }
     for (const { side, row } of rows) {
+      this.note(row[2], { at: this.from, by: 'Bitstamp', what: 'came', text: 'with the book: ' + side + ' ' + row[1] + ' at ' + row[0] })
       if (cents(row[0]) >= 1 && cents(row[0]) <= MOST) this.order(all, row[2], side, cents(row[0]), units(row[1]), false)
     }
     this.run(all, this.from)
+    this.swept = this.from
   }
 
   take(event: string, data: OrderEvent | TradeEvent) {
@@ -72,15 +97,50 @@ export class Mirror {
     if (at <= this.from) return // the book has it already
     if (event === 'trade') {
       const t = data as TradeEvent
-      this.add(this.theirs, String(t.buy_order_id), String(t.sell_order_id), cents(t.price_str), units(t.amount_str), at)
+      this.add('Bitstamp', String(t.buy_order_id), String(t.sell_order_id), cents(t.price_str), units(t.amount_str), at)
     } else {
       const o = data as OrderEvent
+      const what = WHATS.get(event)
+      if (!what) return
+      this.heard(what, o, at)
       if (event === 'order_created') this.created(o, at)
       else if (o.order_subtype === BY_VALUE) this.traded(o, at)
       else if (event === 'order_deleted') this.deleted(o.id_str, at)
-      else return
     }
     this.compare(at)
+    this.sweep(at)
+  }
+
+  /** How many orders it has notes of. */
+  get noted(): number { return this.notes.size }
+
+  private note(id: string, note: Omit<Note, 'qty' | 'other'> & Partial<Note>) {
+    const story = this.notes.get(id) ?? { notes: [], out: 0 }
+    if (story.notes.length === 0) this.notes.set(id, story)
+    story.notes.push({ qty: 0, other: '', ...note })
+    // What the page says of a mismatch rests on the notes from about its time, so those all stay.
+    while (story.notes.length > MOST_NOTES) {
+      const i = oldest(story.notes)
+      if (i < 0 || story.notes[i].at >= note.at - KEEP) break
+      story.notes.splice(i, 1)
+      story.out++
+    }
+  }
+
+  private heard(what: What, o: OrderEvent, at: number) {
+    const text = what === 'came'
+      ? (o.order_type === 0 ? 'buy ' : 'sell ') + o.amount_str + ' at ' + o.price_str + ', kind ' + o.order_subtype
+      : o.amount_str + ' left at ' + o.price_str + ', ' + o.amount_traded + ' traded'
+    this.note(o.id_str, { at, by: 'Bitstamp', what, text, qty: units(o.amount_traded) })
+  }
+
+  /** Forgets the orders that neither wait nor were heard of lately, so that the notes do not grow without end. */
+  private sweep(now: number) {
+    if (now - this.swept < KEEP) return
+    this.swept = now
+    for (const [id, { notes }] of this.notes) {
+      if (!this.parts.has(id) && notes[notes.length - 1].at < now - KEEP) this.notes.delete(id)
+    }
   }
 
   private created(o: OrderEvent, at: number) {
@@ -90,13 +150,14 @@ export class Mirror {
     let price = cents(o.price_str)
     // a market order has no real price
     if (now) price = Math.min(MOST, Math.max(1, price))
-    if (price < 1 || price > MOST) return
+    const skip = (why: string) => this.note(o.id_str, { at, by: 'engine', what: 'not given', text: why })
+    if (price < 1 || price > MOST) return skip('its price is one that the engine does not take')
     this.score.orders++
     if (o.order_subtype === POST_ONLY) {
       const other = this.engine.best(side === 'buy' ? 'sell' : 'buy')
-      if (other > 0 && (side === 'buy' ? other <= price : other >= price)) return // it would trade at once, so it goes away
+      if (other > 0 && (side === 'buy' ? other <= price : other >= price)) return skip('it is post-only, and would trade at once')
     }
-    if (ALL_OR_NOTHING.has(o.order_subtype) && !this.engine.fills(side, price, units(o.amount_str))) return
+    if (ALL_OR_NOTHING.has(o.order_subtype) && !this.engine.fills(side, price, units(o.amount_str))) return skip('it would not trade in full')
     const all = { text: '', owners: [] as string[] }
     // Not amount_at_create: an order that moved to another price has a new id, but there still its very first amount.
     this.order(all, o.id_str, side, price, units(o.amount_str), now)
@@ -140,17 +201,22 @@ export class Mirror {
       this.owner.set(r.id, owner)
       this.left.set(r.id, r.qty)
       this.parts.set(owner, (this.parts.get(owner) ?? []).concat(r.id))
+      this.note(owner, { at, by: 'engine', what: 'came', text: 'as order ' + r.id + ': ' + r.side + ' ' + amount(r.qty) + ' at ' + dollars(r.price) + (r.immediate ? ', now or never' : '') })
       return 1
     }
     if (r.kind === 'trade') {
-      this.add(this.ours, this.owner.get(r.buy)!, this.owner.get(r.sell)!, r.price, r.qty, at)
+      this.add('engine', this.owner.get(r.buy)!, this.owner.get(r.sell)!, r.price, r.qty, at)
       for (const id of [r.buy, r.sell]) {
         const left = this.left.get(id)! - r.qty
         if (left > 0) this.left.set(id, left)
         else this.forget(id)
       }
     }
-    if (r.kind === 'cancel') this.forget(r.id)
+    if (r.kind === 'cancel') {
+      const owner = this.owner.get(r.id)
+      if (owner !== undefined) this.note(owner, { at, by: 'engine', what: 'cancelled', text: 'order ' + r.id + ', ' + amount(r.qty) + ' left' })
+      this.forget(r.id)
+    }
     return 0
   }
 
@@ -165,7 +231,11 @@ export class Mirror {
   }
 
   /** Adds a trade, to the one before it if that is of the same two orders in the same moment: see order(). */
-  private add(to: Trade[], buy: string, sell: string, price: number, qty: number, at: number) {
+  private add(by: By, buy: string, sell: string, price: number, qty: number, at: number) {
+    const text = amount(qty) + ' at ' + dollars(price) + ' with '
+    this.note(buy, { at, by, what: 'trade', text: text + sell, qty, other: sell })
+    this.note(sell, { at, by, what: 'trade', text: text + buy, qty, other: buy })
+    const to = by === 'engine' ? this.ours : this.theirs
     const last = to[to.length - 1]
     if (last && last.at === at && last.buy === buy && last.sell === sell && last.price === price) last.qty += qty
     else to.push({ key: '', at, buy, sell, price, qty })
@@ -180,8 +250,8 @@ export class Mirror {
 
   private compare(now: number) {
     this.match(now)
-    this.late(this.theirs, now, 'Only at Bitstamp')
-    this.late(this.ours, now, 'Only in the engine')
+    this.late(this.theirs, now, 'Bitstamp')
+    this.late(this.ours, now, 'engine')
   }
 
   /** Crosses off the trades that both made. Those of this very moment may still grow. */
@@ -199,13 +269,73 @@ export class Mirror {
     }
   }
 
-  private late(trades: Trade[], now: number, who: string) {
+  private late(trades: Trade[], now: number, by: By) {
     while (trades.length > 0 && trades[0].at < now - LATE) {
       const t = trades.shift()!
       this.score.differ++
-      this.score.differences.unshift(who + ': ' + (t.qty / UNITS).toFixed(8) + ' at ' + dollars(t.price) + ', buy order ' + t.buy + ', sell order ' + t.sell)
+      const text = (by === 'engine' ? 'Only in the engine: ' : 'Only at Bitstamp: ') + amount(t.qty) + ' at ' + dollars(t.price) + ', buy order ' + t.buy + ', sell order ' + t.sell
+      const why = by === 'engine' ? this.whyNotThere(t) : this.whyNotHere(t)
+      const history = [text, why, ...this.story('Buy', t.buy), ...this.story('Sell', t.sell), 'Times are in UTC.'].join('\n')
+      this.score.differences.unshift({ text, why, history })
       this.score.differences.length = Math.min(this.score.differences.length, 20)
     }
+  }
+
+  private story(side: string, id: string): string[] {
+    const { notes, out } = this.notes.get(id) ?? { notes: [], out: 0 }
+    const lines = notes.map(n => '  ' + new Date(n.at / 1000).toISOString().slice(11, 23) + '  ' + n.by.padEnd(8) + '  ' + n.what + ': ' + n.text)
+    if (out > 0) lines.splice(oldest(notes), 0, '  ... ' + out + ' left out ...')
+    return [side + ' order ' + id, ...lines]
+  }
+
+  /** The two orders of a trade, the one that waited first, with their notes from about that time. */
+  private orders(t: Trade) {
+    const of = (name: string, id: string) => {
+      const notes = this.notes.get(id)?.notes ?? []
+      return { name, since: notes[0]?.at ?? Infinity, notes: notes.filter(n => Math.abs(n.at - t.at) <= LATE), all: notes }
+    }
+    const buy = of('buy', t.buy)
+    const sell = of('sell', t.sell)
+    return sell.since < buy.since ? [sell, buy] : [buy, sell]
+  }
+
+  /** Says so if both made a trade of these two orders, but not the same one. */
+  private notTheSame(t: Trade): string {
+    const buy = this.orders(t).find(o => o.name === 'buy')!
+    const sum = (by: By) => buy.notes.reduce((all, n) => all + (n.by === by && n.what === 'trade' && n.other === t.sell ? n.qty : 0), 0)
+    const ours = sum('engine')
+    const theirs = sum('Bitstamp')
+    if (ours === 0 || theirs === 0) return ''
+    return ours === theirs
+      ? 'Both traded these two orders, and the same amount, but at another price or in other parts.'
+      : 'Both traded these two orders, but not the same amount: ' + amount(ours) + ' in the engine, ' + amount(theirs) + ' at Bitstamp.'
+  }
+
+  private whyNotThere(t: Trade): string {
+    const orders = this.orders(t)
+    const same = this.notTheSame(t)
+    if (same) return same
+    if (orders.every(o => o.notes.some(n => n.by === 'Bitstamp' && n.what !== 'trade' && n.qty === t.qty))) {
+      return 'Both orders say at Bitstamp that they traded this amount, but its list of trades does not have the trade.'
+    }
+    for (const { name, notes } of orders) {
+      const gone = notes.find(n => n.by === 'Bitstamp' && n.what === 'went away' && n.qty === 0)
+      if (!gone) continue
+      const ms = Math.round((gone.at - t.at) / 1000)
+      return 'Bitstamp took the ' + name + ' order away without this trade, ' + (ms === 0 ? 'in the same moment.' : Math.abs(ms) + ' ms ' + (ms < 0 ? 'before' : 'after') + ' the engine made it.')
+    }
+    return 'The messages do not explain it.'
+  }
+
+  private whyNotHere(t: Trade): string {
+    const same = this.notTheSame(t)
+    if (same) return same
+    for (const { name, all } of this.orders(t)) {
+      const skipped = all.find(n => n.what === 'not given')
+      if (skipped) return 'The page did not give the ' + name + ' order to the engine: ' + skipped.text + '.'
+      if (!all.some(n => n.by === 'engine' && n.what === 'came')) return 'The engine never had the ' + name + ' order.'
+    }
+    return 'The messages do not explain it.'
   }
 }
 

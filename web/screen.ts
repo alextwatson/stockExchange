@@ -1,6 +1,6 @@
 // screen.ts - draws a market: the book, the trades, the prices and what the engine printed.
 
-import type { Score } from './feed'
+import type { Difference, Score } from './feed'
 import { dollars, type Level, type Market, type Order, type Side } from './market'
 
 export function el<T extends Element = HTMLElement>(id: string): T {
@@ -111,6 +111,36 @@ export function drawMine(orders: Order[]) {
   if (orders.length === 0) list.append(Object.assign(document.createElement('li'), { textContent: 'None are waiting.', className: 'none' }))
 }
 
+/** A trade that differs: its line opens what happened to the two orders. */
+function drawDifference(difference: Difference): HTMLElement {
+  const make = <K extends keyof HTMLElementTagNameMap>(tag: K, textContent: string) => Object.assign(document.createElement(tag), { textContent })
+  const item = document.createElement('li')
+  const details = document.createElement('details')
+  const story = make('pre', difference.history)
+  const button = Object.assign(make('button', 'Copy'), { type: 'button' })
+  button.onclick = () => {
+    // not navigator.clipboard, which a page in a frame may not use; the text stays selected, to copy it by hand
+    getSelection()?.selectAllChildren(story)
+    button.textContent = document.execCommand('copy') ? 'Copied' : 'Selected: copy it with the keyboard'
+  }
+  details.append(make('summary', difference.text), story, button)
+  item.append(details)
+  return item
+}
+
+let drawn: Difference[] = []
+
+/** Adds the new ones. Those that are there stay as they are, open or not. */
+function drawDifferences(now: Difference[]) {
+  if (now.length === drawn.length && now[0] === drawn[0]) return
+  const list = el('differences')
+  const fresh = drawn.length > 0 && now.includes(drawn[0]) ? now.indexOf(drawn[0]) : now.length
+  if (fresh === now.length) list.replaceChildren()
+  list.prepend(...now.slice(0, fresh).map(drawDifference))
+  while (list.children.length > now.length) list.lastElementChild!.remove()
+  drawn = now.slice()
+}
+
 /** Draws how well the engine agrees with the exchange. */
 export function drawScore(score: Score, state: string) {
   const all = score.agree + score.differ
@@ -118,10 +148,7 @@ export function drawScore(score: Score, state: string) {
   el('score').className = score.differ > 0 ? 'differ' : ''
   el('given').textContent = count(score.orders) + ' orders given to the engine' + (score.moved > 0 ? ' · ' + count(score.moved) + ' trades in another order' : '') + (score.open > 0 ? ' · ' + count(score.open) + ' trades not compared' : '')
   el('state').textContent = state
-  const list = el('differences')
-  if (list.children.length !== score.differences.length || list.firstElementChild?.textContent !== score.differences[0]) {
-    list.replaceChildren(...score.differences.map(text => Object.assign(document.createElement('li'), { textContent: text })))
-  }
+  drawDifferences(score.differences)
 }
 
 /** Draws it all. lines are what the engine printed, the last one last. */

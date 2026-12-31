@@ -286,6 +286,8 @@ const feed = {
       try {
         const before = feed.score.differ
         feed.mirror!.take(event, data)
+        // also to the console, where an agent that looks for the cause can read it
+        for (const difference of feed.score.differences.slice(0, feed.score.differ - before).reverse()) console.info(difference.history)
         // After a difference the two books are no longer the same, so begin again with that of the exchange.
         if (feed.score.differ > before && Date.now() - feed.begun > 10000) feed.link.open()
       } catch (problem) {
