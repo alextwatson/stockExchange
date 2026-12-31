@@ -68,7 +68,7 @@
 </section>
 
 <section class="controls feed" aria-label="Market feed" data-mode="feed" hidden>
-  <p>Bitcoin in US dollars, live from <a href="https://www.bitstamp.net/" target="_blank" rel="noreferrer">Bitstamp</a>. The C engine gets every real order and matches it itself. Its trades should be the same as the exchange's.</p>
+  <p>Bitcoin in US dollars, live from <a href="https://www.bitstamp.net/" target="_blank" rel="noreferrer">Bitstamp</a>. The C++ engine gets every real order and matches it itself. Its trades should be the same as the exchange's.</p>
   <div class="row">
     <p class="score"><b id="score">–</b> trades agree</p>
     <p id="given"></p>
@@ -111,7 +111,7 @@
 <dialog id="loader">
   <form method="dialog">
     <h2>Load a run</h2>
-    <p>Run <code>src/main.c</code> with a file of commands, copy what it prints, and paste it here.</p>
+    <p>Run <code>src/main.cpp</code> with a file of commands, copy what it prints, and paste it here.</p>
     <textarea id="pasted" rows="9" spellcheck="false" aria-label="What the engine printed" placeholder="#1 order 1: sell 150 at 10.00"></textarea>
     <p id="wrong" role="alert"></p>
     <div class="row">

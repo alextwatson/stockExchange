@@ -1,20 +1,23 @@
+CXX = c++
+CXXFLAGS = -std=c++17 -g -O2 -Wall -Wextra
+
+# only tools/load.c, whose K&R function definitions are intentional
 CC = cc
-# K&R function definitions are intentional, so silence only that warning.
 CFLAGS = -std=c89 -g -O2 -Wall -Wno-deprecated-non-prototype
 
 BIN = build/stockExchange
-SRC = $(wildcard src/*.c)
-OBJ = $(SRC:src/%.c=build/%.o)
-HDR = $(wildcard src/*.h)
+SRC = $(wildcard src/*.cpp)
+OBJ = $(SRC:src/%.cpp=build/%.o)
+HDR = $(wildcard src/*.hpp)
 
 all: $(BIN)
 
 $(BIN): $(OBJ)
-	$(CC) $(CFLAGS) -o $@ $(OBJ)
+	$(CXX) $(CXXFLAGS) -o $@ $(OBJ)
 
-build/%.o: src/%.c $(HDR) Makefile
+build/%.o: src/%.cpp $(HDR) Makefile
 	@mkdir -p build
-	$(CC) $(CFLAGS) -c -o $@ $<
+	$(CXX) $(CXXFLAGS) -c -o $@ $<
 
 # usage: make run FILE=orders.txt LOG=orders.log
 FILE = tests/basic.txt
@@ -22,8 +25,8 @@ LOG =
 run: $(BIN)
 	./$(BIN) $(FILE) $(LOG)
 
-build/gen: tools/gen.c build/book.o src/book.h Makefile
-	$(CC) $(CFLAGS) -Isrc -o $@ tools/gen.c build/book.o
+build/gen: tools/gen.cpp build/book.o src/book.hpp Makefile
+	$(CXX) $(CXXFLAGS) -Isrc -o $@ tools/gen.cpp build/book.o
 
 # usage: make random COUNT=10000 SEED=1 OUT=random.txt
 COUNT = 10000
@@ -64,7 +67,7 @@ $(MODEL): $(wildcard kotlin-model/src/*.kt)
 	sh kotlin-model/build.sh
 
 # usage: make compare COUNT=50000 SEED=1
-# needs Kotlin; checks the C engine against the model in kotlin-model
+# needs Kotlin; checks the C++ engine against the model in kotlin-model
 compare: COUNT = 50000
 compare: $(BIN) build/gen $(MODEL)
 	@sh tests/compare.sh $(BIN) build/gen $(COUNT) $(SEED)

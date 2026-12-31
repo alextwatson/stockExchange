@@ -1,5 +1,5 @@
 #!/bin/sh
-# Run the same commands through the C engine and the Kotlin model, and check
+# Run the same commands through the C++ engine and the Kotlin model, and check
 # that they agree on every order, trade, cancel, rejection and auction.
 # usage: tests/compare.sh path/to/stockExchange path/to/gen lines seed
 
@@ -25,7 +25,7 @@ translate() {
 
 # compare file name
 compare() {
-	"$bin" "$1" > "$dir/$2.out" || { echo "FAILED $2: C engine"; return 1; }
+	"$bin" "$1" > "$dir/$2.out" || { echo "FAILED $2: C++ engine"; return 1; }
 	kotlin-model/exchange "$1" > "$dir/$2.model" ||
 	    { echo "FAILED $2: Kotlin model"; return 1; }
 	translate < "$dir/$2.out" > "$dir/$2.c"
@@ -33,7 +33,7 @@ compare() {
 	sed -E 's/^(REJECTED line [0-9]+): .*/\1/' "$dir/$2.model" \
 	    > "$dir/$2.kt"
 	if ! diff "$dir/$2.c" "$dir/$2.kt" > "$dir/$2.diff"; then
-		echo "FAILED $2: C engine <, Kotlin model >"
+		echo "FAILED $2: C++ engine <, Kotlin model >"
 		head -n 10 "$dir/$2.diff"
 		return 1
 	fi
