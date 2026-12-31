@@ -12,7 +12,7 @@ const MOST = 1e9 // the most that the engine takes in one order, 10 bitcoin, and
 // 2 (market), 4, 6 and 20 were gone in the moment that they came. 4 often traded in part, so it is immediate or cancel.
 // All 30 of 6 and 20 traded in full: they may be fill or kill, and are taken as that.
 const POST_ONLY = 5
-const BY_VALUE = 1 // a market order for a sum of dollars: its amount is 0, until it trades
+const BY_VALUE = 1 // a market order. One to buy is for a sum of dollars: its amount is 0, until it trades. One to sell has its amount.
 const NEVER_WAIT = new Set([BY_VALUE, 2, 4, 6, 20])
 const ALL_OR_NOTHING = new Set([6, 20])
 const LATE = 3e6 // microseconds after which a trade that only one side made counts as a difference
@@ -86,6 +86,7 @@ export class Mirror {
   private readonly theirs: Trade[] = []
   private readonly ours: Trade[] = []
   private readonly notes = new Map<string, Story>() // of an order at the exchange: what happened to it
+  private readonly sums = new Set<string>() // the orders for a sum of dollars, until they go away
   private swept = 0
   private came = 0
   private from = Infinity
@@ -121,8 +122,9 @@ export class Mirror {
       if (!what) return
       this.heard(what, o, at, raw)
       if (event === 'order_created') this.created(o, at)
-      else if (o.order_subtype === BY_VALUE) this.traded(o, at)
+      else if (this.sums.has(o.id_str)) this.traded(o, at)
       else if (event === 'order_deleted') this.deleted(o.id_str, at)
+      if (event === 'order_deleted') this.sums.delete(o.id_str)
     }
     this.compare(at)
     this.sweep(at)
@@ -174,6 +176,10 @@ export class Mirror {
     const skip = (why: string) => this.note(o.id_str, { at, by: 'engine', what: 'not given', text: why })
     if (price < 1 || price > MOST) return skip('its price is one that the engine does not take')
     this.score.orders++
+    if (o.order_subtype === BY_VALUE && units(o.amount_str) === 0) {
+      this.sums.add(o.id_str) // the engine gets its trades, one by one: see traded()
+      return
+    }
     if (o.order_subtype === POST_ONLY) {
       const other = this.engine.best(side === 'buy' ? 'sell' : 'buy')
       if (other > 0 && (side === 'buy' ? other <= price : other >= price)) return skip('it is post-only, and would trade at once')

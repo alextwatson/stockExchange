@@ -124,6 +124,51 @@ describe('the mirror', () => {
     expect(lines(t.engine).slice(2)).toEqual(['sell 80000000 at 102.00'])
   })
 
+  // The real messages. The page gave such an order to the engine as it came, and again as it traded.
+  it('gives a market order to sell to the engine once, as it comes with its amount', () => {
+    const engine = new Small()
+    const score = replay({
+      book: {"microtimestamp":"1798680731000000","bids":[],"asks":[]},
+      messages: [
+        ["order_created",{"id_str":"2088328219525121","order_type":0,"order_subtype":5,"price_str":"51170.10","amount_str":"0.08397000","amount_traded":"0","microtimestamp":"1798680731377000"}],
+        ["trade",{"buy_order_id":2088328219525121,"sell_order_id":2088328219795457,"price_str":"51170.10","amount_str":"0.00372814","microtimestamp":"1798680731443000"}],
+        ["order_created",{"id_str":"2088328219795457","order_type":1,"order_subtype":1,"price_str":"0","amount_str":"0.00372814","amount_traded":"0","microtimestamp":"1798680731443000"}],
+        ["order_deleted",{"id_str":"2088328219795457","order_type":1,"order_subtype":1,"price_str":"51170.10","amount_str":"0","amount_traded":"0.00372814","microtimestamp":"1798680731443000"}],
+        ["order_changed",{"id_str":"2088328219525121","order_type":0,"order_subtype":5,"price_str":"51170.10","amount_str":"0.08024186","amount_traded":"0.00372814","microtimestamp":"1798680731443000"}],
+      ],
+    }, engine)
+    expect(score).toMatchObject({ agree: 1, differ: 0, orders: 2 })
+    expect(lines(engine)).toEqual(['buy 8024186 at 51170.10'])
+  })
+
+  // the amounts and prices of 2026-12-31 at 16:00:58, UTC
+  it('does so too when it trades at several prices', () => {
+    const t = begin({ microtimestamp: '1000', bids: [['49570.00', '0.00000484', '11'], ['49569.00', '0.00040147', '12'], ['49567.48', '0.00200741', '13']], asks: [] })
+    const news = (event: string, price: string, left: string, traded: string) => t.mirror.take(event, { id_str: '20', order_type: 1, order_subtype: 1, price_str: price, amount_str: left, amount_traded: traded, microtimestamp: '2000' })
+    news('order_created', '0', '0.00100296', '0')
+    t.trade(2000, 11, 20, '0.00000484', '49570.00')
+    news('order_changed', '49570.00', '0.00099812', '0.00000484')
+    t.trade(2000, 12, 20, '0.00040147', '49569.00')
+    news('order_changed', '49569.00', '0.00059665', '0.00040147')
+    t.trade(2000, 13, 20, '0.00059665', '49567.48')
+    news('order_deleted', '49567.48', '0', '0.00059665')
+    t.later(9e9)
+    expect(t.score).toMatchObject({ agree: 3, differ: 0, orders: 1 })
+    expect(lines(t.engine)).toEqual(['buy 141076 at 49567.48'])
+  })
+
+  it('keeps no order for a sum of dollars once it has gone', () => {
+    const t = begin()
+    const news = (event: string, left: string, traded: string) => t.mirror.take(event, { id_str: '20', order_type: 0, order_subtype: 1, price_str: '101.00', amount_str: left, amount_traded: traded, microtimestamp: '2000' })
+    news('order_created', '0', '0')
+    news('order_deleted', '0', '0.10000000') // its only trade can come with this
+    t.trade(2000, 20, 13, '0.10000000', '101.00')
+    news('order_deleted', '0', '0.10000000')
+    t.later(9e9)
+    expect(t.score).toMatchObject({ agree: 1, differ: 0 })
+    expect(lines(t.engine).slice(2)).toEqual(['sell 40000000 at 101.00', 'sell 100000000 at 102.00'])
+  })
+
   it('gives the engine what is left of an order that moved to another price', () => {
     const t = begin()
     const moved = { id_str: '20', order_type: 0, order_subtype: 5, price_str: '100.00', amount_str: '0.00154221', amount_at_create: '0.01609769', amount_traded: '0', microtimestamp: '2000' }
