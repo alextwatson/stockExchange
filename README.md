@@ -207,6 +207,17 @@ byte for byte. What made the difference:
 The new tree uses more memory when orders are scattered over prices that are far
 apart: up to about 500 bytes for each such price.
 
+### On an Apple M4
+
+The same two versions on an Apple M4, with nothing added to the waits for its
+disk. Each time is the middle one of three runs:
+
+| Reading commands from a file              | Before     | After     | Speedup |
+|-------------------------------------------|------------|-----------|---------|
+| No log, 5 million commands                | 2.3 M/s    | 14.1 M/s  | 6.1x    |
+| With a log, 1 million commands            | 0.14 M/s   | 4.6 M/s   | 32x     |
+| Recovering 1 million commands from a log  | 0.85 s     | 0.20 s    | 4.4x    |
+
 ### Grouping orders by price
 
 At first, a new order that had to wait found its place by walking past every
@@ -245,6 +256,20 @@ replies came, on the Linux machine above:
 With a log, what a pipe can hold while the exchange waits for the disk is what
 limits the speed.
 
+On the Apple M4, also the middle of three runs:
+
+| Commands/s          | Before: 50% | 99%     | After: 50% | 99%    | 99.9%  |
+|---------------------|-------------|---------|------------|--------|--------|
+| 1,000,000, no log   | 7 us        | 32 us   | 2 us       | 15 us  | 0.2 ms |
+| 3,000,000, no log   | not run     |         | 5 us       | 71 us  | 0.8 ms |
+| 1,000, with a log   | 5.9 ms      | 8.0 ms  | 5.9 ms     | 8.0 ms | 11 ms  |
+| 100,000, with a log | 7.3 ms      | 9.9 ms  | 5.9 ms     | 8.0 ms | 13 ms  |
+| 400,000, with a log | not run     |         | 5.6 ms     | 7.9 ms | 13 ms  |
+| 800,000, with a log | not run     |         | 5.7 ms     | 9.6 ms | 14 ms  |
+
+At 1,000 commands/s with a log nothing changed, as almost all of the time is one
+wait for the disk.
+
 Change the load with `make load RATE=50000 COUNT=500000 SEED=2 BATCH=100`.
 BATCH is the most commands saved at once. A low limit costs speed: at 100, no
 more than about 16,000 commands/s fit through a disk that takes 6 ms.
@@ -269,6 +294,30 @@ simple one, compares every trade, and checks all links after each step.
 give whole batches as they were, or be refused and left alone. Both run in
 GoCoder too. `make test` builds the engine and both programs with the checks of
 the compiler for memory, overflow and undefined behavior.
+
+## How it got faster: an agentic loop
+
+The faster engine came from a loop in which AI agents did the work and the
+project's own checks decided whether it was good enough:
+
+1. **Measure.** `make load` and timed runs showed where the time went: `printf`,
+   a write to the log for every command, and a checksum that took one bit at a
+   time.
+2. **Change.** An agent rewrote those parts. The rule was that results and logs
+   had to stay the same, byte for byte, so speed could not come from doing less.
+3. **Check.** `make test` compares exact output, and `make crash` kills the
+   exchange at random moments and checks that nothing confirmed was lost.
+4. **Review.** A second agent, in a separate chat, reviewed the change. It
+   compared the new engine with the old one on 250 random files and on 2 million
+   commands, ran the address and undefined behavior checkers, and tried running
+   out of memory. The change went in only after it approved.
+5. **Measure again.** The old and new versions were timed side by side on the
+   same machine, which gave the tables above.
+
+What makes such a loop work is a check that an agent can run by itself and can't
+argue with. This project had those before the speedup began: exact expected
+outputs, a random command generator with fixed seeds, crash tests, and a second
+engine in Kotlin to disagree with. That last one had already found a real bug.
 
 ## Style
 
