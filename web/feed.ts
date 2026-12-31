@@ -1,0 +1,285 @@
+// feed.ts - the live orders and trades of Bitstamp, a real exchange, and a check of the C engine with them.
+//
+// The engine gets every order of the exchange and matches it itself. Its trades must be those of the exchange.
+// Amounts are in units of 0.00000001 bitcoin, and prices in cents.
+
+import { dollars, readLine, type Result, type Side } from './market'
+
+export const UNITS = 1e8
+const MOST = 1e9 // the most that the engine takes in one order, 10 bitcoin, and its highest price in cents
+
+// The kinds of orders, by order_subtype, from 88,000 recorded messages, as the documentation was not to be had. Those of
+// 2 (market), 4, 6 and 20 were gone in the moment that they came. 4 often traded in part, so it is immediate or cancel.
+// All 30 of 6 and 20 traded in full: they may be fill or kill, and are taken as that.
+const POST_ONLY = 5
+const BY_VALUE = 1 // a market order for a sum of dollars: its amount is 0, until it trades
+const NEVER_WAIT = new Set([BY_VALUE, 2, 4, 6, 20])
+const ALL_OR_NOTHING = new Set([6, 20])
+const LATE = 3e6 // microseconds after which a trade that only one side made counts as a difference
+
+export interface Matcher {
+  run(commands: string): string
+  /** The best price that waits on a side, or 0. */
+  best(side: Side): number
+  /** Whether an order would trade in full at once. */
+  fills(side: Side, price: number, qty: number): boolean
+}
+
+export interface OrderEvent { id_str: string; order_type: number; order_subtype: number; price_str: string; amount_str: string; amount_traded: string; microtimestamp: string }
+export interface TradeEvent { buy_order_id: number; sell_order_id: number; price_str: string; amount_str: string; microtimestamp: string }
+export interface Snapshot { microtimestamp: string; bids: string[][]; asks: string[][] } // each: price, amount, id
+
+export interface Score {
+  agree: number
+  differ: number
+  moved: number // of those that agree, how many came in another order
+  open: number // trades that nobody compared, as the connection ended too soon after them
+  orders: number
+  differences: string[] // the latest first
+}
+export const newScore = (): Score => ({ agree: 0, differ: 0, moved: 0, open: 0, orders: 0, differences: [] })
+
+interface Trade { key: string; at: number; buy: string; sell: string; price: number; qty: number }
+
+const units = (amount: string) => Math.round(Number(amount) * UNITS)
+const cents = (price: string) => Math.round(Number(price) * 100)
+
+export class Mirror {
+  private readonly owner = new Map<number, string>() // of an order that waits in the engine: its id at the exchange
+  private readonly left = new Map<number, number>() // what is left of it
+  private readonly parts = new Map<string, number[]>() // and back: an order can be more than one in the engine
+  private readonly theirs: Trade[] = []
+  private readonly ours: Trade[] = []
+  private from = Infinity
+
+  constructor(private readonly engine: Matcher, readonly score: Score, private readonly printed: (text: string) => void) {}
+
+  /** Begins with the whole book. The engine must be empty. */
+  begin(book: Snapshot) {
+    this.from = Number(book.microtimestamp)
+    const rows = book.bids.map(row => ({ side: 'buy' as Side, row })).concat(book.asks.map(row => ({ side: 'sell' as Side, row })))
+    // the ids count up, so the first in line comes first
+    rows.sort((a, b) => a.row[2].length - b.row[2].length || (a.row[2] < b.row[2] ? -1 : 1))
+    const all = { text: 'OPEN\n', owners: [] as string[] }
+    for (const { side, row } of rows) {
+      if (cents(row[0]) >= 1 && cents(row[0]) <= MOST) this.order(all, row[2], side, cents(row[0]), units(row[1]), false)
+    }
+    this.run(all, this.from)
+  }
+
+  take(event: string, data: OrderEvent | TradeEvent) {
+    const at = Number(data.microtimestamp)
+    if (at <= this.from) return // the book has it already
+    if (event === 'trade') {
+      const t = data as TradeEvent
+      this.add(this.theirs, String(t.buy_order_id), String(t.sell_order_id), cents(t.price_str), units(t.amount_str), at)
+    } else {
+      const o = data as OrderEvent
+      if (event === 'order_created') this.created(o, at)
+      else if (o.order_subtype === BY_VALUE) this.traded(o, at)
+      else if (event === 'order_deleted') this.deleted(o.id_str, at)
+      else return
+    }
+    this.compare(at)
+  }
+
+  private created(o: OrderEvent, at: number) {
+    if (this.parts.has(o.id_str)) return
+    const side: Side = o.order_type === 0 ? 'buy' : 'sell'
+    const now = NEVER_WAIT.has(o.order_subtype)
+    let price = cents(o.price_str)
+    // a market order has no real price
+    if (now) price = Math.min(MOST, Math.max(1, price))
+    if (price < 1 || price > MOST) return
+    this.score.orders++
+    if (o.order_subtype === POST_ONLY) {
+      const other = this.engine.best(side === 'buy' ? 'sell' : 'buy')
+      if (other > 0 && (side === 'buy' ? other <= price : other >= price)) return // it would trade at once, so it goes away
+    }
+    if (ALL_OR_NOTHING.has(o.order_subtype) && !this.engine.fills(side, price, units(o.amount_str))) return
+    const all = { text: '', owners: [] as string[] }
+    // Not amount_at_create: an order that moved to another price has a new id, but there still its very first amount.
+    this.order(all, o.id_str, side, price, units(o.amount_str), now)
+    this.run(all, at)
+  }
+
+  /** A trade of an order for a sum of dollars. Only its amount is taken from the exchange: with whom, and at which price, is for the engine to find. */
+  private traded(o: OrderEvent, at: number) {
+    const side: Side = o.order_type === 0 ? 'buy' : 'sell'
+    const all = { text: '', owners: [] as string[] }
+    this.order(all, o.id_str, side, side === 'buy' ? MOST : 1, units(o.amount_traded), true)
+    this.run(all, at)
+  }
+
+  private deleted(id: string, at: number) {
+    const parts = this.parts.get(id)
+    if (parts) this.run({ text: parts.map(part => 'CANCEL ' + part + '\n').join(''), owners: [] }, at)
+  }
+
+  /** Adds the commands for an order: more than one if it is too large for the engine. */
+  private order(to: { text: string; owners: string[] }, id: string, side: Side, price: number, qty: number, now: boolean) {
+    for (; qty > 0; qty -= MOST) {
+      to.text += (side === 'buy' ? 'BUY ' : 'SELL ') + Math.min(qty, MOST) + ' ' + dollars(price) + (now ? ' IMMEDIATE' : '') + '\n'
+      to.owners.push(id)
+    }
+  }
+
+  private run({ text, owners }: { text: string; owners: string[] }, at: number) {
+    if (text === '') return
+    const out = this.engine.run(text)
+    this.printed(out)
+    let next = 0
+    for (const line of out.split('\n')) {
+      const result = readLine(line)
+      if (result) next += this.result(result, owners[next], at)
+    }
+  }
+
+  private result(r: Result, owner: string, at: number): number {
+    if (r.kind === 'order') {
+      this.owner.set(r.id, owner)
+      this.left.set(r.id, r.qty)
+      this.parts.set(owner, (this.parts.get(owner) ?? []).concat(r.id))
+      return 1
+    }
+    if (r.kind === 'trade') {
+      this.add(this.ours, this.owner.get(r.buy)!, this.owner.get(r.sell)!, r.price, r.qty, at)
+      for (const id of [r.buy, r.sell]) {
+        const left = this.left.get(id)! - r.qty
+        if (left > 0) this.left.set(id, left)
+        else this.forget(id)
+      }
+    }
+    if (r.kind === 'cancel') this.forget(r.id)
+    return 0
+  }
+
+  private forget(id: number) {
+    const owner = this.owner.get(id)
+    if (owner === undefined) return
+    const rest = this.parts.get(owner)!.filter(part => part !== id)
+    if (rest.length > 0) this.parts.set(owner, rest)
+    else this.parts.delete(owner)
+    this.owner.delete(id)
+    this.left.delete(id)
+  }
+
+  /** Adds a trade, to the one before it if that is of the same two orders in the same moment: see order(). */
+  private add(to: Trade[], buy: string, sell: string, price: number, qty: number, at: number) {
+    const last = to[to.length - 1]
+    if (last && last.at === at && last.buy === buy && last.sell === sell && last.price === price) last.qty += qty
+    else to.push({ key: '', at, buy, sell, price, qty })
+  }
+
+  /** Ends it. Trades that only one side made so far count as not compared: the other side may have been about to. */
+  end() {
+    this.match(Infinity)
+    this.score.open += this.theirs.length + this.ours.length
+    this.theirs.length = this.ours.length = 0
+  }
+
+  private compare(now: number) {
+    this.match(now)
+    this.late(this.theirs, now, 'Only at Bitstamp')
+    this.late(this.ours, now, 'Only in the engine')
+  }
+
+  /** Crosses off the trades that both made. Those of this very moment may still grow. */
+  private match(now: number) {
+    const key = (t: Trade) => t.key ||= [t.buy, t.sell, t.price, t.qty].join(' ')
+    for (let i = 0; i < this.theirs.length;) {
+      const theirs = this.theirs[i]
+      if (theirs.at >= now) break
+      const at = this.ours.findIndex(ours => ours.at < now && key(ours) === key(theirs))
+      if (at < 0) { i++; continue }
+      if (at !== 0 || i !== 0) this.score.moved++
+      this.score.agree++
+      this.ours.splice(at, 1)
+      this.theirs.splice(i, 1)
+    }
+  }
+
+  private late(trades: Trade[], now: number, who: string) {
+    while (trades.length > 0 && trades[0].at < now - LATE) {
+      const t = trades.shift()!
+      this.score.differ++
+      this.score.differences.unshift(who + ': ' + (t.qty / UNITS).toFixed(8) + ' at ' + dollars(t.price) + ', buy order ' + t.buy + ', sell order ' + t.sell)
+      this.score.differences.length = Math.min(this.score.differences.length, 20)
+    }
+  }
+}
+
+export type State = 'connecting' | 'live' | 'waiting' | 'off'
+
+/** The connection. It opens again by itself, and then begins with the whole book again. */
+export class Connection {
+  private socket: WebSocket | null = null
+  private timer?: ReturnType<typeof setTimeout>
+  private watch?: ReturnType<typeof setInterval>
+  private tries = 0
+  private heard = 0
+
+  constructor(private readonly on: {
+    /** why is the reason when it is waiting to try again. */
+    state: (state: State, why?: string) => void
+    begin: (book: Snapshot) => void
+    event: (event: string, data: OrderEvent | TradeEvent) => void
+  }) {}
+
+  open() {
+    this.close('connecting')
+    const socket = this.socket = new WebSocket('wss://ws.bitstamp.net')
+    const early: [string, OrderEvent | TradeEvent][] = []
+    let live = false
+    let ready = 0
+    this.heard = Date.now()
+    this.watch = setInterval(() => { if (Date.now() - this.heard > 20000) this.again('nothing came for 20 seconds') }, 5000)
+    socket.onopen = () => {
+      for (const channel of ['live_orders_btcusd', 'live_trades_btcusd']) socket.send(JSON.stringify({ event: 'bts:subscribe', data: { channel } }))
+    }
+    socket.onclose = () => { if (this.socket === socket) this.again('the connection closed') }
+    socket.onmessage = message => {
+      if (this.socket !== socket) return
+      this.heard = Date.now()
+      const { event, data } = JSON.parse(message.data)
+      if (event === 'bts:request_reconnect') this.again('Bitstamp asked for a new connection')
+      else if (event === 'bts:subscription_succeeded') {
+        if (++ready === 2) start().catch((problem: Error) => { if (this.socket === socket) this.again(problem.message) })
+      } else if (!String(event).startsWith('bts:')) {
+        if (live) this.on.event(event, data)
+        else early.push([event, data])
+      }
+    }
+    // The book comes from another address. What happens meanwhile is kept, and what the book has already is skipped.
+    const start = async () => {
+      await new Promise(resolve => setTimeout(resolve, 1500))
+      const answer = await fetch('https://www.bitstamp.net/api/v2/order_book/btcusd/?group=2', { cache: 'no-store' })
+      if (!answer.ok) throw new Error('the order book did not come (' + answer.status + ')')
+      const book = await answer.json() as Snapshot
+      if (this.socket !== socket) return
+      this.on.begin(book)
+      live = true
+      for (const [event, data] of early) {
+        this.on.event(event, data)
+        if (this.socket !== socket) return // what came of it closed the connection
+      }
+      this.tries = 0
+      this.on.state('live')
+    }
+  }
+
+  private again(why: string) {
+    const wait = Math.min(30, 2 ** this.tries++)
+    this.close('waiting', why)
+    this.timer = setTimeout(() => this.open(), wait * 1000)
+  }
+
+  close(state: State = 'off', why?: string) {
+    clearTimeout(this.timer)
+    clearInterval(this.watch)
+    const socket = this.socket
+    this.socket = null
+    socket?.close()
+    this.on.state(state, why)
+  }
+}

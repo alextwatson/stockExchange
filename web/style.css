@@ -47,6 +47,16 @@ dd { font-family: var(--numbers); }
 button.buy, button.sell { min-width: 76px; font-weight: 600; color: var(--panel); }
 button.buy { background: var(--buy); border-color: var(--buy); }
 button.sell { background: var(--sell); border-color: var(--sell); }
+.feed > p, #given, #state, .small { color: var(--soft); }
+.feed > p { max-width: 68ch; }
+.feed a { color: var(--ink); }
+.score { color: var(--ink); }
+.score b { font: 600 22px var(--numbers); letter-spacing: -.02em; }
+#score.differ { color: var(--sell); }
+#plug { margin-left: auto; }
+#differences { margin: 0; padding: 0; list-style: none; max-height: 96px; overflow-y: auto; font: 12px/1.6 var(--numbers); color: var(--sell); }
+#differences:empty { display: none; }
+.small { font-size: 12px; margin-bottom: 6px; }
 .speed { display: flex; align-items: center; gap: 6px; color: var(--soft); }
 .speed select { color: var(--ink); }
 #load { margin-left: auto; }

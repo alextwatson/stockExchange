@@ -1,5 +1,6 @@
 // screen.ts - draws a market: the book, the trades, the prices and what the engine printed.
 
+import type { Score } from './feed'
 import { dollars, type Level, type Market, type Order, type Side } from './market'
 
 export function el<T extends Element = HTMLElement>(id: string): T {
@@ -9,6 +10,11 @@ export function el<T extends Element = HTMLElement>(id: string): T {
 }
 
 export interface Line { text: string; kind: string }
+
+/** What the amounts are in, and how they are written. */
+export interface Unit { name: string; amount: (n: number) => string }
+export const SHARES: Unit = { name: 'Shares', amount: n => n.toLocaleString('en-US') }
+let unit = SHARES
 
 const LEVELS = 10
 const ROWS = 60
@@ -33,7 +39,7 @@ function fillRows(id: string, rows: string[][], after?: (row: HTMLTableRowElemen
 function drawSide(id: string, side: Side, levels: Level[], most: number) {
   const rows = Array.from({ length: LEVELS }, (_, i) => {
     const level = levels[i]
-    const cells = level ? [count(level.qty), dollars(level.price)] : ['', '']
+    const cells = level ? [unit.amount(level.qty), dollars(level.price)] : ['', '']
     return side === 'buy' ? cells : cells.reverse()
   })
   fillRows(id, rows, (row, i) => {
@@ -105,15 +111,32 @@ export function drawMine(orders: Order[]) {
   if (orders.length === 0) list.append(Object.assign(document.createElement('li'), { textContent: 'None are waiting.', className: 'none' }))
 }
 
+/** Draws how well the engine agrees with the exchange. */
+export function drawScore(score: Score, state: string) {
+  const all = score.agree + score.differ
+  el('score').textContent = all === 0 ? '–' : count(score.agree) + ' of ' + count(all)
+  el('score').className = score.differ > 0 ? 'differ' : ''
+  el('given').textContent = count(score.orders) + ' orders given to the engine' + (score.moved > 0 ? ' · ' + count(score.moved) + ' trades in another order' : '') + (score.open > 0 ? ' · ' + count(score.open) + ' trades not compared' : '')
+  el('state').textContent = state
+  const list = el('differences')
+  if (list.children.length !== score.differences.length || list.firstElementChild?.textContent !== score.differences[0]) {
+    list.replaceChildren(...score.differences.map(text => Object.assign(document.createElement('li'), { textContent: text })))
+  }
+}
+
 /** Draws it all. lines are what the engine printed, the last one last. */
-export function draw(market: Market, lines: Line[]) {
+export function draw(market: Market, lines: Line[], inUnit = SHARES) {
+  if (unit !== inUnit) {
+    unit = inUnit
+    document.querySelectorAll('[data-unit]').forEach(name => { name.textContent = unit.name })
+  }
   const session = el('session')
   session.textContent = market.isOpen ? 'Open' : 'Closed'
   session.className = market.isOpen ? 'open' : 'closed'
   el('last').textContent = market.last ? dollars(market.last) : '–'
   const change = market.last - market.first
   el('change').textContent = market.tradeCount > 1 ? (change < 0 ? '−' : '+') + dollars(Math.abs(change)) + ' since the first' : ''
-  el('volume').textContent = count(market.volume)
+  el('volume').textContent = unit.amount(market.volume)
   el('count').textContent = count(market.tradeCount)
   el('resting').textContent = count(market.orders.size) + (market.orders.size === 1 ? ' order' : ' orders')
 
@@ -125,7 +148,7 @@ export function draw(market: Market, lines: Line[]) {
   drawSpread(buys[0], sells[0])
   drawChart(market)
 
-  fillRows('trades', market.trades.slice(-ROWS).reverse().map(t => [dollars(t.price), count(t.qty), '#' + t.buy, '#' + t.sell]))
+  fillRows('trades', market.trades.slice(-ROWS).reverse().map(t => [dollars(t.price), unit.amount(t.qty), '#' + t.buy, '#' + t.sell]))
 
   const list = el('results')
   const shown = lines.slice(-ROWS).reverse()

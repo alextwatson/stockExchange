@@ -11,7 +11,7 @@
   <span id="session" class="closed">Closed</span>
   <p id="price"><b id="last">–</b> <span id="change"></span></p>
   <dl>
-    <div><dt>Shares traded</dt><dd id="volume">0</dd></div>
+    <div><dt><span data-unit>Shares</span> traded</dt><dd id="volume">0</dd></div>
     <div><dt>Trades</dt><dd id="count">0</dd></div>
     <div><dt>Waiting</dt><dd id="resting">0</dd></div>
   </dl>
@@ -20,6 +20,7 @@
 <div class="modes" role="group" aria-label="What to show">
   <button id="to-live" type="button" aria-pressed="true">Live</button>
   <button id="to-replay" type="button" aria-pressed="false">Replay</button>
+  <button id="to-feed" type="button" aria-pressed="false">Market feed</button>
 </div>
 
 <section class="controls" aria-label="Live" data-mode="live">
@@ -66,6 +67,17 @@
   </div>
 </section>
 
+<section class="controls feed" aria-label="Market feed" data-mode="feed" hidden>
+  <p>Bitcoin in US dollars, live from <a href="https://www.bitstamp.net/" target="_blank" rel="noreferrer">Bitstamp</a>. The C engine gets every real order and matches it itself. Its trades should be the same as the exchange's.</p>
+  <div class="row">
+    <p class="score"><b id="score">–</b> trades agree</p>
+    <p id="given"></p>
+    <span id="state" role="status"></span>
+    <button id="plug" type="button">Disconnect</button>
+  </div>
+  <ul id="differences" aria-label="Trades that differ"></ul>
+</section>
+
 <p id="note" role="status" hidden></p>
 
 <main>
@@ -76,8 +88,8 @@
   <section class="book" aria-label="Order book">
     <h2>Order book</h2>
     <div class="sides">
-      <table id="buys"><caption>Buyers</caption><thead><tr><th>Shares</th><th>Price</th></tr></thead><tbody></tbody></table>
-      <table id="sells"><caption>Sellers</caption><thead><tr><th>Price</th><th>Shares</th></tr></thead><tbody></tbody></table>
+      <table id="buys"><caption>Buyers</caption><thead><tr><th data-unit>Shares</th><th>Price</th></tr></thead><tbody></tbody></table>
+      <table id="sells"><caption>Sellers</caption><thead><tr><th>Price</th><th data-unit>Shares</th></tr></thead><tbody></tbody></table>
     </div>
     <p id="spread"></p>
   </section>
@@ -87,10 +99,11 @@
   </section>
   <section class="trades" aria-label="Trades">
     <h2>Trades</h2>
-    <table id="trades"><thead><tr><th>Price</th><th>Shares</th><th>Buyer</th><th>Seller</th></tr></thead><tbody></tbody></table>
+    <table id="trades"><thead><tr><th>Price</th><th data-unit>Shares</th><th>Buyer</th><th>Seller</th></tr></thead><tbody></tbody></table>
   </section>
   <section class="results" aria-label="What the engine printed">
     <h2>What the engine printed</h2>
+    <p class="small" data-mode="feed" hidden>Amounts here are in 0.00000001 bitcoin.</p>
     <ol id="results"></ol>
   </section>
 </main>

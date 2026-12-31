@@ -1,6 +1,7 @@
 // engine.ts - the C engine of the exchange, running in this page: see engine.c.
 
 import program from './engine.c?wasm'
+import type { Side } from './market'
 
 interface Exports {
   memory: WebAssembly.Memory
@@ -8,6 +9,8 @@ interface Exports {
   room: (size: number) => number
   start: () => void
   run: (size: number) => number
+  best: (side: number) => number
+  fills: (side: number, price: number, qty: number) => number
 }
 
 export class Engine {
@@ -47,6 +50,16 @@ export class Engine {
   restart() {
     this.c.start()
     this.printed = ''
+  }
+
+  /** The best price that waits on a side, in cents, or 0. */
+  best(side: Side): number {
+    return this.c.best(side === 'buy' ? 0 : 1)
+  }
+
+  /** Whether an order would trade in full at once. */
+  fills(side: Side, price: number, qty: number): boolean {
+    return this.c.fills(side === 'buy' ? 0 : 1, price, qty) !== 0
   }
 
   /** Runs commands, one on each line, and gives what the engine prints. */
