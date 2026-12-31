@@ -158,7 +158,7 @@ describe('the mirror', () => {
     expect(t.score.differ).toBe(0)
     t.later(3001 + 3e6)
     expect(t.score).toMatchObject({ agree: 0, differ: 2 })
-    expect(t.score.differences).toEqual(['Only in the engine: 0.10000000 at 101.00, buy order 20, sell order 13', 'Only at Bitstamp: 0.20000000 at 99.00, buy order 11, sell order 30'])
+    expect(t.score.differences.map(d => d.text)).toEqual(['Only in the engine: 0.10000000 at 101.00, buy order 20, sell order 13', 'Only at Bitstamp: 0.20000000 at 99.00, buy order 11, sell order 30'])
   })
 
   it('gives a fill-or-kill order to the engine only if it trades in full', () => {
@@ -194,6 +194,130 @@ describe('the mirror', () => {
     t.trade(2000, 20, 13, '0.10000001', '101.00')
     t.later(9e9)
     expect(t.score).toMatchObject({ agree: 0, differ: 2 })
+  })
+})
+
+describe('the history of a trade that differs', () => {
+  const news = (t: ReturnType<typeof begin>, event: string, at: number, id: string, side: Side, kind: number, price: string, left: string, traded: string) =>
+    t.mirror.take(event, { id_str: id, order_type: side === 'buy' ? 0 : 1, order_subtype: kind, price_str: price, amount_str: left, amount_traded: traded, microtimestamp: String(at) })
+  const why = (t: ReturnType<typeof begin>) => { t.later(9e6); return t.score.differences.map(d => d.why) }
+
+  // as Bitstamp sent it on 2026-12-30, but for the numbers and the prices
+  it('says that both orders traded, when only the list of trades leaves it out', () => {
+    const t = begin()
+    news(t, 'order_created', 200000, '20', 'sell', 5, '100.44', '0.02000000', '0')
+    news(t, 'order_created', 204000, '21', 'buy', 4, '100.83', '0.20000000', '0')
+    news(t, 'order_changed', 204000, '21', 'buy', 4, '100.44', '0.18000000', '0.02000000')
+    news(t, 'order_deleted', 204000, '20', 'sell', 5, '100.44', '0', '0.02000000')
+    news(t, 'order_deleted', 204000, '21', 'buy', 4, '100.83', '0.18000000', '0')
+    expect(why(t)).toEqual(['Both orders say at Bitstamp that they traded this amount, but its list of trades does not have the trade.'])
+    expect(t.score).toMatchObject({ agree: 0, differ: 1 })
+    expect(t.score.differences[0].history.split('\n')).toEqual([
+      'Only in the engine: 0.02000000 at 100.44, buy order 21, sell order 20',
+      t.score.differences[0].why,
+      'Buy order 21',
+      '  00:00:00.204  Bitstamp  came: buy 0.20000000 at 100.83, kind 4',
+      '  00:00:00.204  engine    came: as order 6: buy 0.20000000 at 100.83, now or never',
+      '  00:00:00.204  engine    trade: 0.02000000 at 100.44 with 20',
+      '  00:00:00.204  engine    cancelled: order 6, 0.18000000 left',
+      '  00:00:00.204  Bitstamp  changed: 0.18000000 left at 100.44, 0.02000000 traded',
+      '  00:00:00.204  Bitstamp  went away: 0.18000000 left at 100.83, 0 traded',
+      'Sell order 20',
+      '  00:00:00.200  Bitstamp  came: sell 0.02000000 at 100.44, kind 5',
+      '  00:00:00.200  engine    came: as order 5: sell 0.02000000 at 100.44',
+      '  00:00:00.204  engine    trade: 0.02000000 at 100.44 with 21',
+      '  00:00:00.204  Bitstamp  went away: 0 left at 100.44, 0.02000000 traded',
+      'Times are in UTC.',
+    ])
+  })
+
+  it('says which order went away without the trade, and when', () => {
+    const t = begin()
+    news(t, 'order_created', 100000, '20', 'sell', 0, '100.00', '0.30000000', '0')
+    news(t, 'order_created', 205000, '21', 'buy', 0, '100.00', '0.30000000', '0')
+    news(t, 'order_deleted', 207000, '20', 'sell', 0, '100.00', '0.30000000', '0')
+    expect(why(t)).toEqual(['Bitstamp took the sell order away without this trade, 2 ms after the engine made it.'])
+  })
+
+  it('looks at the order that waited first, also if it is of the book', () => {
+    const t = begin()
+    news(t, 'order_created', 5000, '21', 'buy', 0, '101.00', '0.10000000', '0')
+    news(t, 'order_deleted', 5000, '21', 'buy', 0, '101.00', '0.10000000', '0')
+    news(t, 'order_deleted', 5000, '13', 'sell', 0, '101.00', '0.50000000', '0')
+    expect(why(t)).toEqual(['Bitstamp took the sell order away without this trade, in the same moment.'])
+    expect(t.score.differences[0].history).toContain('with the book: sell 0.50000000 at 101.00')
+  })
+
+  it('says when both made it, with another amount or at another price', () => {
+    const t = begin()
+    t.create(5000, '20', 'buy', '0.20000000', '101.00', 4)
+    t.trade(5000, 20, 13, '0.10000000', '101.00')
+    t.create(6000, '21', 'buy', '0.10000000', '101.00', 4)
+    t.trade(6000, 21, 13, '0.10000000', '100.50')
+    const other = 'Both traded these two orders, but not the same amount: 0.20000000 in the engine, 0.10000000 at Bitstamp.'
+    const price = 'Both traded these two orders, and the same amount, but at another price or in other parts.'
+    expect(why(t).sort()).toEqual([price, price, other, other])
+  })
+
+  it('says why the engine could not make a trade', () => {
+    const t = begin()
+    t.create(5000, '20', 'buy', '0.10000000', '101.00', 5)
+    t.trade(5000, 20, 13, '0.10000000', '101.00')
+    t.trade(6000, 11, 30, '0.10000000', '99.00')
+    t.trade(7000, 11, 14, '0.10000000', '99.00')
+    expect(why(t)).toEqual(['The messages do not explain it.', 'The engine never had the sell order.', 'The page did not give the buy order to the engine: it is post-only, and would trade at once.'])
+  })
+
+  it('says so when nothing explains it', () => {
+    const t = begin()
+    t.create(5000, '20', 'buy', '0.10000000', '101.00')
+    expect(why(t)).toEqual(['The messages do not explain it.'])
+  })
+
+  it('forgets orders that are gone, and keeps those that wait', () => {
+    const t = begin()
+    for (let i = 0; i < 5000; i++) {
+      t.create(1e6 + i * 1e5, 'x' + i, 'buy', '0.10000000', '98.00')
+      t.remove(1e6 + i * 1e5 + 10, 'x' + i)
+    }
+    expect(t.mirror.noted).toBeLessThan(250)
+    expect(t.mirror.noted).toBeGreaterThan(4)
+  })
+
+  it('leaves out old notes of an order with many, says so, and still knows that the engine has it', () => {
+    const t = begin()
+    for (let i = 0; i < 500; i++) news(t, 'order_changed', 1e6 * (i + 1), '13', 'sell', 0, '101.00', '0.5', '0')
+    t.trade(501e6, 11, 13, '0.10000000', '101.00') // only at Bitstamp
+    t.later(505e6)
+    expect(t.score.differences.map(d => d.why)).toEqual(['The messages do not explain it.'])
+    const lines = t.score.differences[0].history.split('\n')
+    const sell = lines.slice(lines.indexOf('Sell order 13') + 1, -1)
+    expect(sell).toHaveLength(41)
+    expect(sell[0]).toContain('Bitstamp  came: with the book')
+    expect(sell[1]).toContain('engine    came: as order 3')
+    expect(sell[2]).toBe('  ... 463 left out ...')
+    expect(sell[3]).toContain('00:07:44.000  Bitstamp  changed')
+    expect(sell[40]).toContain('trade: 0.10000000 at 101.00 with 11')
+  })
+
+  it('keeps all notes from about the time of a mismatch, so that the amounts are right', () => {
+    const t = begin()
+    t.create(1000000, '20', 'sell', '9.00000000', '100.00')
+    for (let i = 0; i < 60; i++) {
+      t.create(2000000 + i, String(100 + i), 'buy', '0.01000000', '100.00', 4)
+      t.trade(2000000 + i, 100 + i, 20, '0.01000000', '100.00')
+    }
+    t.create(2000000, '99', 'buy', '0.02000000', '100.00', 4)
+    t.trade(2000000, 99, 20, '0.01000000', '100.00')
+    for (let i = 0; i < 60; i++) t.trade(2000100 + i, 100 + i, 20, '0', '100.00')
+    const said = why(t).filter(text => text.includes('not the same amount'))
+    expect(new Set(said)).toEqual(new Set(['Both traded these two orders, but not the same amount: 0.02000000 in the engine, 0.01000000 at Bitstamp.']))
+  })
+
+  it('takes no message that it does not know', () => {
+    const t = begin()
+    news(t, 'constructor', 5000, '20', 'buy', 0, '99.00', '1', '0')
+    expect(t.mirror.noted).toBe(4)
   })
 })
 

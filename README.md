@@ -21,7 +21,7 @@ To build and run the C++ engine, with a compiler for C++17:
     make        # build
     make run    # build and run tests/basic.txt, or add FILE=orders.txt
                 # and LOG=orders.log
-    make test   # check the output for every file in tests/
+    make test   # check the output for every file in tests/, and run its programs
     make crash  # kill the exchange 100 times and check that it recovers
     make compare # check the C++ engine against the Kotlin one (needs Kotlin)
     make random # write random commands to random.txt
@@ -147,7 +147,9 @@ Bitstamp sends every order and every trade, free and without a key. The Market
 feed tab begins with the whole order book, then gives the engine each new
 order and each cancellation. The engine matches them itself, and its trades are
 compared with those that the exchange reports: the same buyer, seller, price and
-amount. The tab counts how many agree, and lists each one that doesn't.
+amount. The tab counts how many agree, and lists each one that doesn't. A click
+on it opens all that Bitstamp said about the two orders, what the engine did with
+them, and what that shows, if anything. The same text goes to the console.
 
 - Bitstamp has kinds of orders that the engine doesn't. A post-only order goes
   away if it would trade at once, and a fill-or-kill order goes away if it can't
@@ -173,9 +175,10 @@ file or a pipe, not a network.
 
 The engine was written in C first, and every number below was measured with that
 version. The one in C++ has the same design and prints the same results. In a web
-page it takes 4 to 8% longer, as its numbers there have 64 bits, where those of
-the C version had 32. That made auctions of more than 2.1 billion shares wrong
-there. It has not been timed outside a page yet.
+page it takes some 10 to 15% longer. A part of that is its numbers, which have 64
+bits there, where those of the C version had 32, and auctions of more than 2.1
+billion shares were wrong. The rest is the checks under Safety. It has not been
+timed outside a page yet.
 
 These compare it with the version before results were written by hand, the log
 was saved in one write a batch, and the tree of prices was replaced. Both ran
@@ -270,6 +273,27 @@ wait for the disk.
 Change the load with `make load RATE=50000 COUNT=500000 SEED=2 BATCH=100`.
 BATCH is the most commands saved at once. A low limit costs speed: at 100, no
 more than about 16,000 commands/s fit through a disk that takes 6 ms.
+
+## Safety
+
+Nothing that comes in may break the exchange: not a line of input, not a damaged
+log, and not a mistake in the code that uses the order book.
+
+- `Book` refuses shares and prices out of range, and any change from inside one
+  of its callbacks. `submit` says what became of an order, and the compiler warns
+  when nobody looks.
+- Results are written through `Text`, which cannot write past its line. A line
+  that would not fit counts as a failure, and is not sent.
+- A log counts as new only if the file is shorter than its header. After saving
+  has failed once, nothing more is saved, and so nothing more runs.
+- The page can give the engine any number. It answers -1 to a wrong one.
+
+`tests/book_test.cpp` gives many random orders to the book and to a slow and
+simple one, compares every trade, and checks all links after each step.
+`tests/parts_test.cpp` damages a log at every byte, and cuts it there: it must
+give whole batches as they were, or be refused and left alone. Both run in
+GoCoder too. `make test` builds the engine and both programs with the checks of
+the compiler for memory, overflow and undefined behavior.
 
 ## How it got faster: an agentic loop
 

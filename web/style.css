@@ -56,6 +56,10 @@ button.sell { background: var(--sell); border-color: var(--sell); }
 #plug { margin-left: auto; }
 #differences { margin: 0; padding: 0; list-style: none; max-height: 96px; overflow-y: auto; font: 12px/1.6 var(--numbers); color: var(--sell); }
 #differences:empty { display: none; }
+#differences:has([open]) { max-height: 420px; }
+#differences summary { cursor: pointer; }
+#differences pre { margin: 6px 0; font: inherit; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+#differences button { margin-bottom: 10px; font: 13px system-ui, sans-serif; color: var(--ink); }
 .small { font-size: 12px; margin-bottom: 6px; }
 .speed { display: flex; align-items: center; gap: 6px; color: var(--soft); }
 .speed select { color: var(--ink); }

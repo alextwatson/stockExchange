@@ -71,6 +71,7 @@ private:
 	std::int64_t last_batch_ = 0;	// how many of them are in the last batch
 	std::int64_t last_line_ = 0;	// input line of the last one, 0 if none
 	Checksum sum_ = 0;		// log_sum of them all, 0 if none
+	bool broken_ = false;		// did saving fail, so that it can't go on?
 };
 
 #endif

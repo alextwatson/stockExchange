@@ -3,7 +3,10 @@
 #ifndef OUT_HPP
 #define OUT_HPP
 
+#include <cerrno>
 #include <cstddef>
+
+#include "fmt.hpp"
 
 class Writer {
 public:
@@ -13,15 +16,22 @@ public:
 	Writer(const Writer &) = delete;
 	Writer &operator=(const Writer &) = delete;
 
-	// Where to write up to LINE bytes. Then call done with their end. If the
-	// buffer is full, what is in it is sent first.
-	char *room()
+	// Where to write up to LINE bytes. Then call done with it. If the buffer
+	// is full, what is in it is sent first.
+	Text line()
 	{
 		if (len_ > SIZE - LINE)
 			flush();
-		return buf_ + len_;
+		return Text(buf_ + len_, LINE);
 	}
-	void done(const char *end) { len_ = static_cast<std::size_t>(end - buf_); }
+	// A line that did not fit is not sent, and counts as a failure.
+	void done(const Text &line)
+	{
+		if (line.whole())
+			len_ = static_cast<std::size_t>(line.end() - buf_);
+		else if (error_ == 0)
+			error_ = EMSGSIZE;
+	}
 
 	// Send everything now. Returns false if anything so far could not be
 	// sent, and sets errno to why.

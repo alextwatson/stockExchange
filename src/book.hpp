@@ -19,9 +19,13 @@ enum class Type {
 // 64 bits everywhere, also in a web page, where long has 32
 using OrderId = std::int64_t;	// counts up from 1
 using Shares = std::int64_t;
-using Price = std::int64_t;	// in cents, from 0 to MAX_PRICE
+using Price = std::int64_t;	// in cents, from 1 to MAX_PRICE
 
 constexpr Price MAX_PRICE = 0x3fffffff;
+
+// The most shares in one order. All orders that fit in memory together have fewer
+// than 64 bits can count.
+constexpr Shares MAX_SHARES = 1000000000;
 
 constexpr Side other(Side side)
 {
@@ -35,6 +39,21 @@ constexpr Side other(Side side)
 // next 5 bits of the price, and one at the bottom has 32 prices in a row.
 
 constexpr int BRANCHES = 32;
+
+// what became of a new order
+enum class Status {
+	Done,
+	Invalid,		// its shares or price are not from 1 to the most
+	Busy,			// it came from inside a callback of the book
+	OutOfMemory
+};
+
+// If status is not Done, nothing has changed, and the rest is 0.
+struct [[nodiscard]] Submitted {
+	Status status;
+	OrderId id;
+	Shares unfilled;	// left over, which wait or are cancelled
+};
 
 struct Node;
 
@@ -77,7 +96,7 @@ public:
 	Pool &operator=(const Pool &) = delete;
 
 	// make sure there are n to take, up to PER_BLOCK; false if out of memory
-	bool reserve(int n)
+	bool reserve(std::int64_t n)
 	{
 		return spares_ >= n || add_block();
 	}
@@ -95,6 +114,9 @@ public:
 	{
 		put(reinterpret_cast<Slot *>(item));
 	}
+
+	// how many are taken now
+	std::int64_t taken() const { return made_ - spares_; }
 
 private:
 	union Slot {
@@ -120,13 +142,15 @@ private:
 			return false;
 		b->next = blocks_;
 		blocks_ = b;
+		made_ += PER_BLOCK;
 		for (int i = PER_BLOCK - 1; i >= 0; i--)
 			put(&b->slots[i]);
 		return true;
 	}
 
 	Slot *spare_ = nullptr;
-	int spares_ = 0;
+	std::int64_t spares_ = 0;
+	std::int64_t made_ = 0;
 	Block *blocks_ = nullptr;
 };
 
@@ -137,26 +161,38 @@ public:
 	Book(const Book &) = delete;
 	Book &operator=(const Book &) = delete;
 
-	// Match a new order if the market is open, then set unfilled to the shares
-	// left over: a normal order leaves them waiting, an immediate one cancels
-	// them. Returns the order's id, or 0 if out of memory, in which case
-	// nothing has changed. Each trade calls
+	// The callbacks can look at the book, but not change it: until they
+	// return, submit says Busy, and open, close and cancel do nothing.
+
+	// Match a new order if the market is open. A normal order leaves its
+	// unfilled shares waiting, an immediate one cancels them. Each trade calls
 	// on_trade(const Order &buy, const Order &sell, Shares, Price).
 	template <class OnTrade>
-	OrderId submit(Side side, Type type, Shares qty, Price price,
-	    OnTrade &&on_trade, Shares &unfilled);
+	Submitted submit(Side side, Type type, Shares qty, Price price,
+	    OnTrade &&on_trade);
 
 	// Trade the waiting orders in an auction, then open the market. Calls
 	// on_auction(Shares, Price) once, before any trades. If nothing matches,
-	// both are 0. Trades are reported as in submit.
+	// both are 0. Trades are reported as in submit. Returns false if busy.
 	template <class OnAuction, class OnTrade>
-	void open(OnAuction &&on_auction, OnTrade &&on_trade);
+	[[nodiscard]] bool open(OnAuction &&on_auction, OnTrade &&on_trade);
 
-	// until the next open, new orders are collected without matching
-	void close() { is_open_ = false; }
+	// Until the next open, new orders are collected without matching. Returns
+	// false if busy.
+	[[nodiscard]] bool close()
+	{
+		if (busy_)
+			return false;
+		is_open_ = false;
+		return true;
+	}
 
-	// returns the shares cancelled, or 0 if no such order is waiting
+	// returns the shares cancelled, or 0 if no such order is waiting, or busy
 	Shares cancel(OrderId id);
+
+	// Is everything linked as it should be? This looks at every order, so it is
+	// only for tests.
+	bool check() const;
 
 	bool is_open() const { return is_open_; }
 	OrderId next_id() const { return next_id_; }
@@ -198,6 +234,7 @@ private:
 	void discard(Order *o);
 	Price nearest(Price lo, Price hi) const;
 	Auction auction() const;
+	bool check(Side side, std::int64_t &orders, std::int64_t &nodes) const;
 
 	Line lines_[2];
 	Order **by_id_ = nullptr;	// by_id_[n] is order n, or null if not waiting
@@ -207,15 +244,21 @@ private:
 	OrderId next_id_ = 1;
 	Price last_price_ = 0;		// of the latest trade, 0 if none yet
 	bool is_open_ = false;		// do new orders match right away?
+	bool busy_ = false;		// is it in the middle of a change?
 };
 
 template <class OnTrade>
-OrderId Book::submit(Side side, Type type, Shares qty, Price price,
-    OnTrade &&on_trade, Shares &unfilled)
+Submitted Book::submit(Side side, Type type, Shares qty, Price price,
+    OnTrade &&on_trade)
 {
+	if (busy_)
+		return {Status::Busy, 0, 0};
+	if (qty < 1 || qty > MAX_SHARES || price < 1 || price > MAX_PRICE)
+		return {Status::Invalid, 0, 0};
 	// get all the memory now, as it is too late once trading starts
 	if (!reserve())
-		return 0;
+		return {Status::OutOfMemory, 0, 0};
+	busy_ = true;
 	Order order{next_id_++, side, type, qty, price, nullptr, nullptr, nullptr};
 
 	Order *&best = at(other(side)).head;
@@ -233,18 +276,21 @@ OrderId Book::submit(Side side, Type type, Shares qty, Price price,
 		if (w->qty == 0)
 			discard(w);
 	}
-	unfilled = order.qty;
 	if (order.qty > 0 && type == Type::Normal) {
 		Order *o = orders_.take();
 		*o = order;
 		insert(o);
 	}
-	return order.id;
+	busy_ = false;
+	return {Status::Done, order.id, order.qty};
 }
 
 template <class OnAuction, class OnTrade>
-void Book::open(OnAuction &&on_auction, OnTrade &&on_trade)
+bool Book::open(OnAuction &&on_auction, OnTrade &&on_trade)
 {
+	if (busy_)
+		return false;
+	busy_ = true;
 	const Auction a = auction();
 	on_auction(a.qty, a.price);
 	if (a.qty > 0)
@@ -265,6 +311,8 @@ void Book::open(OnAuction &&on_auction, OnTrade &&on_trade)
 			discard(sell);
 	}
 	is_open_ = true;
+	busy_ = false;
+	return true;
 }
 
 #endif
