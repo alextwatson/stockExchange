@@ -252,6 +252,7 @@ const STATES: Record<State, string> = { connecting: 'Connecting …', live: 'Con
 
 const feed = {
   engine: null as Engine | null,
+  second: null as Engine | null, // only to replay what differs
   mirror: null as Mirror | null,
   market: new Market(),
   lines: [] as Line[],
@@ -279,6 +280,10 @@ const feed = {
         const steps = stepsOf(text)
         steps.forEach(step => feed.market.apply(step.result))
         feed.lines = feed.lines.concat(steps.slice(-60)).slice(-60)
+      }, () => {
+        if (!feed.second) throw new Error('the second engine did not start')
+        feed.second.restart()
+        return feed.second
       })
       feed.mirror.begin(book)
     },
@@ -287,7 +292,7 @@ const feed = {
         const before = feed.score.differ
         feed.mirror!.take(event, data)
         // also to the console, where an agent that looks for the cause can read it
-        for (const difference of feed.score.differences.slice(0, feed.score.differ - before).reverse()) console.info(difference.history)
+        for (const difference of feed.score.differences.slice(0, feed.score.differ - before).reverse()) console.info(difference.history + '\n\n' + difference.test)
         // After a difference the two books are no longer the same, so begin again with that of the exchange.
         if (feed.score.differ > before && Date.now() - feed.begun > 10000) feed.link.open()
       } catch (problem) {
@@ -312,6 +317,7 @@ const feed = {
       note('The engine did not start: ' + (problem as Error).message)
       return
     }
+    this.second ??= await Engine.load().catch(() => null)
     if (mode !== 'feed') return
     note('')
     this.link.open()

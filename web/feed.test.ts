@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { Connection, Mirror, newScore, type Matcher, type OrderEvent, type Snapshot, type TradeEvent } from './feed'
+import { Connection, Mirror, newScore, replay, type Matcher, type OrderEvent, type Snapshot, type TradeEvent } from './feed'
 import { dollars, type Side } from './market'
 
 // A small exchange with the rules of the engine, that prints as it does: the engine itself needs the page.
 class Small implements Matcher {
   readonly waiting: { id: number; side: Side; qty: number; price: number }[] = []
   readonly got: string[] = []
+  last: string[] = [] // what it printed
   private id = 0
   private n = 0
   best(side: Side) { return this.line(side)[0]?.price ?? 0 }
@@ -41,16 +42,17 @@ class Small implements Matcher {
         else if (o.qty > 0) this.waiting.push(o)
       }
     }
+    this.last = out
     return out.join('\n') + '\n'
   }
 }
 
 const book: Snapshot = { microtimestamp: '1000', bids: [['99.00', '1.00000000', '12'], ['99.00', '2.00000000', '11']], asks: [['101.00', '0.50000000', '13'], ['102.00', '1.00000000', '14']] }
 
-function begin(from = book) {
+function begin(from = book, spare?: () => Matcher) {
   const engine = new Small()
   const score = newScore()
-  const mirror = new Mirror(engine, score, () => {})
+  const mirror = new Mirror(engine, score, () => {}, spare)
   mirror.begin(from)
   const order = (at: number, id: string, side: Side, amount: string, price: string, subtype = 0): [string, OrderEvent] =>
     ['order_created', { id_str: id, order_type: side === 'buy' ? 0 : 1, order_subtype: subtype, price_str: price, amount_str: amount, amount_traded: '0', microtimestamp: String(at) }]
@@ -318,6 +320,166 @@ describe('the history of a trade that differs', () => {
     const t = begin()
     news(t, 'constructor', 5000, '20', 'buy', 0, '99.00', '1', '0')
     expect(t.mirror.noted).toBe(4)
+  })
+})
+
+describe('the replay of a trade that differs', () => {
+  const AGAIN = 'It happens again with only the messages'
+  const NOT = 'It does not happen again with only the messages'
+  const again = (t: ReturnType<typeof begin>) => { t.later(9e9); return t.score.differences.map(d => d.history.split('\n')[2]) }
+
+  /** Runs a copied test as it is, and gives why it failed, or ''. */
+  function run(text: string): string {
+    let name = ''
+    let failed = ''
+    new Function('it', 'expect', 'replay', 'Small', text)((is: string, test: () => void) => {
+      name = is
+      try { test() } catch (problem) { failed = String((problem as Error).message) }
+    }, expect, replay, Small)
+    expect(name).toContain('does not differ: Only')
+    return failed
+  }
+
+  it('says that it happens again, and gives a test that fails for it', () => {
+    const t = begin(book, () => new Small())
+    t.create(2000, '30', 'sell', '1.00000000', '105.00') // has no part in it
+    t.create(3000, '20', 'sell', '0.30000000', '100.00')
+    t.create(4000, '21', 'buy', '0.30000000', '100.00')
+    t.remove(4000, '20')
+    expect(again(t)).toEqual([expect.stringContaining(AGAIN)])
+    const { test, text } = t.score.differences[0]
+    expect(test).toContain('it("does not differ: ' + text + '"')
+    expect(test).toContain('// from the market feed, 1970-01-01T00:00:00.004Z')
+    expect(test).not.toContain('"30"')
+    expect(run(test)).toContain(text.slice(0, 30)) // the message is cut short
+    // once Bitstamp has that trade too, the same test passes
+    const trade = { buy_order_id: 21, sell_order_id: 20, price_str: '100.00', amount_str: '0.30000000', microtimestamp: '4000' }
+    expect(run(test.replace('      ],\n    }, new', '        ["trade",' + JSON.stringify(trade) + '],\n      ],\n    }, new'))).toBe('')
+  })
+
+  it('has the orders that waited from the start, and those that the two traded with', () => {
+    const t = begin(book, () => new Small())
+    t.create(3000, '20', 'buy', '0.80000000', '102.00', 4) // 0.5 from 13, and 0.3 from 14, which Bitstamp leaves out
+    t.trade(3000, 20, 13, '0.50000000', '101.00')
+    expect(again(t)).toEqual([expect.stringContaining(AGAIN)])
+    const { test, text } = t.score.differences[0]
+    expect(text).toBe('Only in the engine: 0.30000000 at 102.00, buy order 20, sell order 14')
+    expect(test).toContain('"asks":[["102.00","1.00000000","14"],["101.00","0.50000000","13"]]')
+    expect(test).toContain('"bids":[]')
+    expect(run(test)).toContain(text.slice(0, 30))
+  })
+
+  it('says that it does not happen again when another order had a part in it', () => {
+    const t = begin(book, () => new Small())
+    // The page keeps the post-only order from the engine, as it would trade with 13. Without 13 it does not.
+    t.create(3000, '20', 'buy', '0.40000000', '101.00', 5)
+    t.create(4000, '31', 'sell', '0.40000000', '101.00')
+    t.trade(4000, 20, 31, '0.40000000', '101.00')
+    expect(again(t)).toEqual([expect.stringContaining(NOT)])
+    expect(t.score.differences[0].text).toContain('Only at Bitstamp')
+    expect(run(t.score.differences[0].test)).toBe('')
+  })
+
+  // The amounts that the engine had left are what counts, not how they came to be.
+  it('begins with what was left of an order that traded long before', () => {
+    const t = begin(book, () => new Small())
+    t.create(1e6, '50', 'sell', '1.00000000', '100.00')
+    t.create(2e6, '60', 'buy', '0.60000000', '100.00', 4)
+    t.trade(2e6, 60, 50, '0.60000000', '100.00')
+    t.remove(2e6, '60')
+    for (let s = 3; s < 32; s++) t.later(s * 1e6)
+    expect(t.mirror.notesOf('60')).toBe(0) // it has forgotten 60
+    t.create(32e6, '90', 'buy', '0.50000000', '100.00', 4) // gets 0.4, which Bitstamp leaves out
+    expect(again(t)).toEqual([expect.stringContaining(AGAIN)])
+    const { test, text } = t.score.differences[0]
+    expect(text).toContain('0.40000000 at 100.00')
+    expect(test).toContain('"asks":[["100.00","0.40000000","50"]]')
+    expect(run(test)).toContain(text.slice(0, 30))
+  })
+
+  it('replays an order with more than 40 notes, just before and long before', () => {
+    for (const gap of [2e6, 30e6]) {
+      const t = begin(book, () => new Small())
+      t.create(1e6, '50', 'sell', '12.00000000', '100.00') // two orders in the engine
+      for (let i = 0; i < 30; i++) {
+        t.create(2e6 + i, String(100 + i), 'buy', '0.35000000', '100.00', 4)
+        t.trade(2e6 + i, 100 + i, 50, '0.35000000', '100.00')
+        t.remove(2e6 + i, String(100 + i))
+      }
+      t.later(2e6 + 100)
+      t.create(2e6 + gap, '90', 'buy', '2.00000000', '100.00', 4) // gets the last 1.5
+      t.later(2e6 + gap + 1)
+      expect(again(t)).toEqual([expect.stringContaining(AGAIN)])
+      expect(t.score.differences[0].text).toContain('1.50000000 at 100.00')
+      expect(run(t.score.differences[0].test)).toContain('Only in the engine')
+    }
+  })
+
+  it('says so when it no longer has all that the replay needs', () => {
+    const t = begin(book, () => new Small())
+    t.create(2e6, '20', 'buy', '0.10000000', '101.00', 4)
+    for (let i = 0; i < 60; i++) t.mirror.take('order_changed', { id_str: '13', order_type: 1, order_subtype: 0, price_str: '101.00', amount_str: '0.4', amount_traded: '0', microtimestamp: String(2e6 + i) })
+    t.remove(60e6, '13') // nothing came for a minute
+    expect(again(t)).toEqual(['It could not be replayed as it was, as some notes of these orders were left out.'])
+    expect(t.score.differences[0].test).toContain('// not all of it')
+    expect(run(t.score.differences[0].test)).toContain('Only in the engine')
+  })
+
+  it('writes a test that no id can break', () => {
+    const t = begin(book, () => new Small())
+    t.create(3000, "1'+alert(1)+'\"\\", 'buy', '0.10000000', '101.00')
+    expect(again(t)).toEqual([expect.stringContaining(AGAIN)])
+    expect(run(t.score.differences[0].test)).toContain('Only in the engine')
+  })
+
+  // Trades at random, where Bitstamp's message for one in ten is lost: the cause is always in the orders themselves.
+  it('finds each lost message again, whatever the orders did before', () => {
+    let seed = 7
+    const random = (n: number) => { seed = (seed * 48271) % 2147483647; return seed % n }
+    const t = begin({ microtimestamp: '1000', bids: [], asks: [] }, () => new Small())
+    let lost = 0
+    let n = 0
+    let at = 1e6
+    for (let id = 1; id <= 1500; id++) {
+      at += random(20) === 0 ? 15e6 : random(400000)
+      if (random(5) === 0) t.remove(at, String(1 + random(id)))
+      const before = t.engine.got.length
+      t.create(at + 1, String(id), random(2) ? 'buy' : 'sell', '0.' + (1 + random(90)) + '000000', (95 + random(11)) + '.00', random(3) ? 0 : 4)
+      expect(t.engine.got.length).toBe(before + 1)
+      for (const line of t.engine.last) {
+        const m = /trade: (\d+) at (\S+) \(buy order (\d+), sell order (\d+)\)/.exec(line)
+        if (!m) continue
+        if (random(10) === 0) lost++
+        else t.trade(at + 1, Number(m[3]), Number(m[4]), (Number(m[1]) / 1e8).toFixed(8), m[2])
+        n++
+      }
+      // each is looked at as it comes, as only the latest 20 are kept
+      if (t.score.differences.length > 0) expect(t.score.differences[0].history.split('\n')[2]).toContain(AGAIN)
+    }
+    t.later(at + 9e9)
+    expect(n).toBeGreaterThan(500)
+    expect(t.score.differ).toBe(lost)
+    expect(t.score.agree).toBe(n - lost)
+    expect(t.score.differences.map(d => d.history.split('\n')[2]).filter(line => !line.startsWith(AGAIN))).toEqual([])
+  })
+
+  it('goes on when the second engine fails', () => {
+    const t = begin(book, () => { throw new Error('the second engine did not start') })
+    t.create(3000, '20', 'buy', '0.10000000', '101.00')
+    expect(again(t)).toEqual(['It could not be replayed: the second engine did not start.'])
+    expect(run(t.score.differences[0].test)).toContain('Only in the engine')
+    t.create(9.1e9, '21', 'buy', '0.10000000', '101.00')
+    t.trade(9.1e9, 21, 13, '0.10000000', '101.00')
+    t.later(9.2e9)
+    expect(t.score).toMatchObject({ agree: 1, differ: 1 })
+  })
+
+  it('has no test without a second engine, and no replay in the history', () => {
+    const t = begin()
+    t.create(3000, '20', 'buy', '0.10000000', '101.00')
+    t.later(9e9)
+    expect(t.score.differences[0].test).toBe('')
+    expect(t.score.differences[0].history).not.toContain('happen')
   })
 })
 
