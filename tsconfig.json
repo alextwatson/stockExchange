@@ -13,7 +13,8 @@
     "types": []
   },
   "include": [
-    "web"
+    "web",
+    "functions"
   ],
   "exclude": [
     "web/*.test.ts"

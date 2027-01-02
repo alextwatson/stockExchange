@@ -7,3 +7,7 @@ declare module '*.cpp?wasm' {
   export default program
 }
 declare module '*.css'
+// what functions/ uses of Node
+declare module 'node:fs/promises' {
+  export function appendFile(file: string, text: string): Promise<void>
+}

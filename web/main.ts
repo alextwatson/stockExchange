@@ -3,9 +3,10 @@
 import './style.css'
 import sample from './sample.txt?raw'
 import { Engine } from './engine'
+import { ErrorLog, send } from './errors'
 import { Connection, Mirror, newScore, UNITS, type State } from './feed'
 import { dollars, Market, readLine, type Result } from './market'
-import { draw, drawMine, drawScore, el, type Line, type Unit } from './screen'
+import { draw, drawLog, drawMine, drawScore, el, type Line, type Unit } from './screen'
 
 interface Step extends Line { result: Result }
 
@@ -250,6 +251,10 @@ el('mine').onclick = event => {
 const BITCOIN: Unit = { name: 'Bitcoin', amount: n => (n / UNITS).toFixed(n > 0 && n < 10000 ? 8 : 4) }
 const STATES: Record<State, string> = { connecting: 'Connecting …', live: 'Connected', waiting: 'Not connected', off: 'Disconnected' }
 
+const storage = () => { try { return localStorage } catch { return null } }
+const errors = new ErrorLog(send, storage(), () => drawLog(errors))
+drawLog(errors)
+
 const feed = {
   engine: null as Engine | null,
   second: null as Engine | null, // only to replay what differs
@@ -291,8 +296,10 @@ const feed = {
       try {
         const before = feed.score.differ
         feed.mirror!.take(event, data)
-        // also to the console, where an agent that looks for the cause can read it
-        for (const difference of feed.score.differences.slice(0, feed.score.differ - before).reverse()) console.info(difference.history + '\n\n' + difference.test)
+        for (const difference of feed.score.differences.splice(0).reverse()) {
+          errors.add(difference)
+          console.info(difference.history + '\n\n' + difference.test)
+        }
         // After a difference the two books are no longer the same, so begin again with that of the exchange.
         if (feed.score.differ > before && Date.now() - feed.begun > 10000) feed.link.open()
       } catch (problem) {
